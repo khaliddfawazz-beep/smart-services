@@ -114,4 +114,6 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'student_email_domain' => env('STUDENT_EMAIL_DOMAIN', 'ypu.edu.sy'),
+
 ];

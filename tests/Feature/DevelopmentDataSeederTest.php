@@ -27,6 +27,17 @@ test('development seeder creates the deterministic demo dataset idempotently', f
             ->and(AiResult::query()->count())->toBe(3)
             ->and(KnowledgeArticle::query()->count())->toBe(8);
 
+        $students = User::query()->where('role', UserRole::STUDENT->value)->get();
+        $studentIds = $students->pluck('student_id');
+
+        expect($studentIds->filter()->unique()->count())->toBe(5)
+            ->and($students->every(fn (User $student): bool => is_string($student->student_id)
+                && strlen($student->student_id) <= 20))->toBeTrue()
+            ->and($students->every(fn (User $student): bool => str_ends_with(
+                $student->email,
+                '@'.strtolower((string) config('auth.student_email_domain')),
+            )))->toBeTrue();
+
         $articleCountsByDepartment = KnowledgeArticle::query()
             ->selectRaw('department_id, COUNT(*) as article_count')
             ->groupBy('department_id')

@@ -41,14 +41,32 @@ class DevelopmentDataSeeder extends Seeder
         $departments = collect($departmentNames)
             ->mapWithKeys(fn (string $name): array => [$name => Department::firstOrCreate(['name' => $name])]);
 
-        $students = collect(range(1, 5))->map(fn (int $number): User => User::firstOrCreate(
-            ['email' => "student{$number}@smart-services.local"],
-            [
-                'name' => "Demo Student {$number}",
-                'role' => UserRole::STUDENT,
-                'password' => $studentPassword,
-            ],
-        ));
+        $studentEmailDomain = strtolower((string) config('auth.student_email_domain'));
+        $students = collect(range(1, 5))->map(function (int $number) use ($studentEmailDomain, $studentPassword): User {
+            $email = "student{$number}@{$studentEmailDomain}";
+            $legacyEmail = "student{$number}@smart-services.local";
+            $student = User::query()
+                ->where('role', UserRole::STUDENT)
+                ->whereIn('email', [$email, $legacyEmail])
+                ->first();
+
+            if (! $student) {
+                return User::create([
+                    'name' => "Demo Student {$number}",
+                    'email' => $email,
+                    'student_id' => sprintf('2026%08d', $number),
+                    'role' => UserRole::STUDENT,
+                    'password' => $studentPassword,
+                ]);
+            }
+
+            $student->forceFill([
+                'email' => $email,
+                'student_id' => sprintf('2026%08d', $number),
+            ])->save();
+
+            return $student;
+        });
 
         $statuses = RequestStatus::cases();
         $types = RequestType::cases();
