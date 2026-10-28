@@ -8,6 +8,7 @@ use App\Enums\RequestType;
 use App\Models\Department;
 use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
+use App\Services\AddRequestNote;
 use App\Services\ChangeRequestStatus;
 use App\Services\RedirectRequest;
 use Filament\Actions\Action;
@@ -15,6 +16,8 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -27,70 +30,65 @@ class RequestsTable
         return $table
             ->columns([
                 TextColumn::make('id')->sortable(),
-                TextColumn::make('title')->searchable()->limit(40),
-                TextColumn::make('user.name')->label('Student')->sortable()->searchable(),
+                TextColumn::make('title')->label(__('requests.fields.title'))->searchable()->limit(40),
+                TextColumn::make('user.name')->label(__('requests.fields.student'))->sortable()->searchable(),
                 TextColumn::make('type')
+                    ->label(__('requests.fields.type'))
                     ->sortable()
                     ->searchable()
-                    ->badge()
-                    ->color(fn (RequestType $state): string => match ($state) {
-                        RequestType::ISSUE => 'danger',
-                        RequestType::SERVICE_REQUEST => 'info',
-                        RequestType::INQUIRY => 'gray',
-                    }),
+                    ->badge(),
                 TextColumn::make('priority')
+                    ->label(__('requests.fields.priority'))
                     ->sortable()
                     ->searchable()
-                    ->badge()
-                    ->color(fn (RequestPriority $state): string => match ($state) {
-                        RequestPriority::LOW => 'gray',
-                        RequestPriority::MEDIUM => 'warning',
-                        RequestPriority::HIGH => 'danger',
-                    }),
+                    ->badge(),
                 TextColumn::make('status')
+                    ->label(__('requests.fields.status'))
                     ->sortable()
                     ->searchable()
-                    ->badge()
-                    ->color(fn (RequestStatus $state): string => match ($state) {
-                        RequestStatus::NEW => 'info',
-                        RequestStatus::ROUTED => 'primary',
-                        RequestStatus::IN_PROGRESS => 'warning',
-                        RequestStatus::RESOLVED => 'success',
-                        RequestStatus::CLOSED => 'gray',
-                        RequestStatus::REDIRECTED => 'danger',
-                    }),
-                TextColumn::make('created_at')->dateTime()->sortable(),
+                    ->badge(),
+                TextColumn::make('created_at')->label(__('requests.fields.created_at'))->dateTime()->sortable(),
             ])
             ->filters([
-                SelectFilter::make('status')->options(RequestStatus::class),
-                SelectFilter::make('priority')->options(RequestPriority::class),
-                SelectFilter::make('type')->options(RequestType::class),
+                SelectFilter::make('status')
+                    ->label(__('requests.filters.status'))
+                    ->options(fn (): array => collect(RequestStatus::cases())
+                        ->mapWithKeys(fn (RequestStatus $status): array => [$status->value => $status->getLabel()])
+                        ->all()),
+                SelectFilter::make('priority')
+                    ->label(__('requests.filters.priority'))
+                    ->options(fn (): array => collect(RequestPriority::cases())
+                        ->mapWithKeys(fn (RequestPriority $priority): array => [$priority->value => $priority->getLabel()])
+                        ->all()),
+                SelectFilter::make('type')
+                    ->label(__('requests.filters.type'))
+                    ->options(fn (): array => collect(RequestType::cases())
+                        ->mapWithKeys(fn (RequestType $type): array => [$type->value => $type->getLabel()])
+                        ->all()),
             ])
             ->defaultSort('created_at', 'desc')
             ->recordActions([
                 ViewAction::make(),
-                
+
                 Action::make('changeStatus')
-                    ->label('Change Status')
+                    ->label(__('requests.actions.change_status'))
                     ->icon('heroicon-o-arrow-path')
                     ->schema([
                         Select::make('status')
-                            ->label('New status')
-                            ->options(function (ServiceRequest $record) {
+                            ->label(__('requests.fields.new_status'))
+                            ->options(function (ServiceRequest $record): array {
                                 $allowed = match ($record->status) {
-                                    RequestStatus::NEW => ['routed', 'in_progress'],
-                                    RequestStatus::ROUTED => ['in_progress', 'resolved'],
-                                    RequestStatus::IN_PROGRESS => ['resolved', 'closed'],
-                                    RequestStatus::RESOLVED => ['closed'],
-                                    RequestStatus::REDIRECTED => ['in_progress', 'routed'],
+                                    RequestStatus::NEW => [RequestStatus::ROUTED, RequestStatus::IN_PROGRESS],
+                                    RequestStatus::ROUTED => [RequestStatus::IN_PROGRESS, RequestStatus::RESOLVED],
+                                    RequestStatus::IN_PROGRESS => [RequestStatus::RESOLVED, RequestStatus::CLOSED],
+                                    RequestStatus::RESOLVED => [RequestStatus::CLOSED],
+                                    RequestStatus::REDIRECTED => [RequestStatus::IN_PROGRESS, RequestStatus::ROUTED],
                                     default => [],
                                 };
 
-                                $options = [];
-                                foreach ($allowed as $value) {
-                                    $options[$value] = ucfirst(str_replace('_', ' ', $value));
-                                }
-                                return $options;
+                                return collect($allowed)
+                                    ->mapWithKeys(fn (RequestStatus $status): array => [$status->value => $status->getLabel()])
+                                    ->all();
                             })
                             ->required(),
                     ])
@@ -101,43 +99,50 @@ class RequestsTable
                         }
                     }),
 
-                // ====== زر إضافة الملاحظة (الذي كان مفقوداً) ======
                 Action::make('addNote')
-                    ->label('Add Note')
+                    ->label(__('requests.actions.add_note'))
                     ->icon('heroicon-o-document-text')
                     ->schema([
                         Textarea::make('note')
-                            ->label('Note')
+                            ->label(__('requests.fields.note'))
                             ->required()
                             ->rows(4),
+                        Toggle::make('is_internal')
+                            ->label(__('requests.notes.internal_toggle'))
+                            ->default(true),
+                        Checkbox::make('confirm_public_note')
+                            ->label(__('requests.notes.confirm_public'))
+                            ->accepted()
+                            ->required()
+                            ->visible(fn (Get $get): bool => ! (bool) $get('is_internal')),
                     ])
                     ->action(function (ServiceRequest $record, array $data): void {
-                        RequestEvent::create([
-                            'request_id' => $record->id,
-                            'event_type' => 'note',
-                            'reason' => $data['note'],
-                            'actor_id' => Auth::id(),
-                        ]);
+                        app(AddRequestNote::class)->handle(
+                            $record,
+                            Auth::user(),
+                            $data['note'],
+                            (bool) ($data['is_internal'] ?? true),
+                            (bool) ($data['confirm_public_note'] ?? false),
+                        );
                     }),
-                // =================================================
-                    
+
                 Action::make('redirect')
-                    ->label('Redirect')
+                    ->label(__('requests.actions.redirect'))
                     ->icon('heroicon-o-arrows-right-left')
                     ->schema([
                         Select::make('new_department_id')
-                            ->label('New department')
-                            ->options(function (ServiceRequest $record) {
-                               return Department::query()
-                                   ->where('id', '!=', $record->current_department_id)
-                                   ->pluck('name', 'id')
-                                   ->all();
+                            ->label(__('requests.fields.new_department'))
+                            ->options(function (ServiceRequest $record): array {
+                                return Department::query()
+                                    ->where('id', '!=', $record->current_department_id)
+                                    ->pluck('name', 'id')
+                                    ->all();
                             })
                             ->live()
                             ->required(),
-                            
+
                         Checkbox::make('confirm_loop')
-                            ->label('تحذير: هذا الطلب كان في هذا القسم سابقاً وتم تحويله إليك. هل أنت متأكد من إعادته مرة أخرى؟')
+                            ->label(__('requests.redirect.confirm_loop'))
                             ->required()
                             ->accepted()
                             ->visible(function (callable $get, ServiceRequest $record) {
@@ -153,9 +158,9 @@ class RequestsTable
                                     ->where('to_value', (string) $record->current_department_id)
                                     ->exists();
                             }),
-                            
+
                         Textarea::make('reason')
-                            ->label('Reason')
+                            ->label(__('requests.fields.reason'))
                             ->required()
                             ->rows(4),
                     ])

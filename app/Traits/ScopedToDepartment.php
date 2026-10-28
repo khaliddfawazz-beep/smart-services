@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 trait ScopedToDepartment
 {
-    public static function scopeForCurrentDepartment(Builder $query): Builder
+    public static function scopeForCurrentDepartment(Builder $query, string $departmentColumn = 'current_department_id'): Builder
     {
         $user = Auth::user();
 
@@ -15,6 +15,6 @@ trait ScopedToDepartment
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->where('current_department_id', $user->department_id);
+        return $query->where($query->getModel()->qualifyColumn($departmentColumn), $user->department_id);
     }
 }

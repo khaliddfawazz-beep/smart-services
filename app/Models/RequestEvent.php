@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
+use LogicException;
 
 class RequestEvent extends Model
 {
@@ -16,7 +20,34 @@ class RequestEvent extends Model
         'to_value',
         'reason',
         'actor_id',
+        'is_internal',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_internal' => 'boolean',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Request events are immutable.'));
+        static::deleting(fn () => throw new LogicException('Request events are immutable.'));
+    }
+
+    public function scopeForCurrentDepartment(Builder $query): Builder
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User || ! $user->isDepartmentHead() || ! $user->department_id) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('request', fn (Builder $requestQuery): Builder =>
+            $requestQuery->where('current_department_id', $user->department_id)
+        );
+    }
 
     public function request(): BelongsTo
     {

@@ -1,0 +1,147 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\KnowledgeArticleSyncStatus;
+use App\Enums\RequestPriority;
+use App\Enums\RequestStatus;
+use App\Enums\RequestType;
+use App\Enums\UserRole;
+use App\Models\AiResult;
+use App\Models\Department;
+use App\Models\KnowledgeArticle;
+use App\Models\RequestEvent;
+use App\Models\ServiceRequest;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use RuntimeException;
+
+class DevelopmentDataSeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (app()->isProduction()) {
+            return;
+        }
+
+        $studentPassword = env('STUDENT_PASSWORD');
+
+        if (! is_string($studentPassword) || $studentPassword === '') {
+            throw new RuntimeException('Set STUDENT_PASSWORD in the environment before running development seed data.');
+        }
+
+        fake()->seed(20261022);
+
+        $departmentNames = [
+            'IT Support',
+            'Maintenance & Facilities',
+            'Student Affairs',
+        ];
+
+        $departments = collect($departmentNames)
+            ->mapWithKeys(fn (string $name): array => [$name => Department::firstOrCreate(['name' => $name])]);
+
+        $students = collect(range(1, 5))->map(fn (int $number): User => User::firstOrCreate(
+            ['email' => "student{$number}@smart-services.local"],
+            [
+                'name' => "Demo Student {$number}",
+                'role' => UserRole::STUDENT,
+                'password' => $studentPassword,
+            ],
+        ));
+
+        $statuses = RequestStatus::cases();
+        $types = RequestType::cases();
+        $priorities = RequestPriority::cases();
+
+        foreach (range(1, 20) as $number) {
+            $departmentIndex = ($number - 1) % count($departmentNames);
+            $departmentName = $departmentNames[$departmentIndex];
+            $department = $departments[$departmentName];
+            $student = $students[($number - 1) % $students->count()];
+            $suggestedDepartment = ($number % 4 === 0)
+                ? $departments[$departmentNames[($departmentIndex + 1) % count($departmentNames)]]
+                : $department;
+
+            $serviceRequest = ServiceRequest::query()->firstOrNew([
+                'title' => "Development request {$number}",
+            ]);
+            $serviceRequest->fill([
+                'user_id' => $student->id,
+                'title' => "Development request {$number}",
+                'description' => "Deterministic development request {$number}.",
+                'type' => $types[($number - 1) % count($types)],
+                'priority' => $priorities[($number - 1) % count($priorities)],
+                'status' => $statuses[($number - 1) % count($statuses)],
+                'current_department_id' => $department->id,
+            ]);
+            $serviceRequest->forceFill([
+                'ai_suggested_department_id' => $suggestedDepartment->id,
+            ]);
+            $serviceRequest->save();
+
+            RequestEvent::firstOrCreate(
+                [
+                    'request_id' => $serviceRequest->id,
+                    'event_type' => 'created',
+                ],
+                [
+                    'actor_id' => $student->id,
+                    'to_value' => $serviceRequest->status->value,
+                    'reason' => null,
+                    'is_internal' => true,
+                ],
+            );
+
+            if ($number <= 3) {
+                AiResult::firstOrCreate(
+                    ['service_request_id' => $serviceRequest->id],
+                    [
+                        'input_text' => $serviceRequest->description,
+                        'raw_response' => ['seeded' => true],
+                        'parsed_data' => [
+                            'suggested_department_id' => $suggestedDepartment->id,
+                        ],
+                    ],
+                );
+            }
+        }
+
+        foreach ([
+            'IT Support' => [
+                'Account access guide',
+                'Campus Wi-Fi troubleshooting',
+                'Software installation procedure',
+                'Device support checklist',
+                'Password reset instructions',
+            ],
+            'Maintenance & Facilities' => [
+                'Classroom maintenance request guide',
+                'Facilities issue reporting',
+                'Building access procedure',
+            ],
+        ] as $departmentName => $titles) {
+            $department = $departments[$departmentName];
+            $head = User::query()
+                ->where('department_id', $department->id)
+                ->where('role', UserRole::DEPARTMENT_HEAD->value)
+                ->firstOrFail();
+
+            foreach ($titles as $title) {
+                $article = KnowledgeArticle::query()->firstOrNew(['title' => $title]);
+                $article->fill([
+                    'category_id' => null,
+                    'content' => "Development knowledge article: {$title}.",
+                    'is_published' => true,
+                ]);
+                $article->forceFill([
+                    'department_id' => $department->id,
+                    'created_by' => $article->created_by ?? $head->id,
+                    'updated_by' => $head->id,
+                    'sync_status' => KnowledgeArticleSyncStatus::NOT_SYNCED,
+                ]);
+                $article->save();
+            }
+        }
+    }
+}

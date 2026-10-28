@@ -28,6 +28,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile()
+            ->brandName(__('app.name'))
             ->colors([
                 'primary' => Color::Amber,
             ])

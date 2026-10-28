@@ -1,0 +1,75 @@
+<?php
+
+return [
+    'fields' => [
+        'id' => 'الرقم',
+        'title' => 'العنوان',
+        'student' => 'الطالب',
+        'type' => 'النوع',
+        'priority' => 'الأولوية',
+        'status' => 'الحالة',
+        'current_department' => 'القسم الحالي',
+        'created_at' => 'تاريخ الإنشاء',
+        'reason' => 'السبب',
+        'note' => 'ملاحظة',
+        'new_status' => 'الحالة الجديدة',
+        'new_department' => 'القسم الجديد',
+        'visibility' => 'الظهور',
+    ],
+    'status' => [
+        'new' => 'جديد',
+        'routed' => 'موجه',
+        'in_progress' => 'قيد التنفيذ',
+        'resolved' => 'تم الحل',
+        'closed' => 'مغلق',
+        'redirected' => 'تم التحويل',
+    ],
+    'priority' => [
+        'low' => 'منخفض',
+        'medium' => 'متوسط',
+        'high' => 'عالي',
+    ],
+    'type' => [
+        'issue' => 'مشكلة',
+        'service_request' => 'طلب خدمة',
+        'inquiry' => 'استفسار',
+    ],
+    'filters' => [
+        'status' => 'الحالة',
+        'priority' => 'الأولوية',
+        'type' => 'النوع',
+    ],
+    'actions' => [
+        'change_status' => 'تغيير الحالة',
+        'add_note' => 'إضافة ملاحظة',
+        'redirect' => 'إعادة التوجيه',
+    ],
+    'redirect' => [
+        'confirm_loop' => 'تحذير: هذا الطلب كان في هذا القسم سابقاً وتم تحويله إليك. هل أنت متأكد من إعادته مرة أخرى؟',
+    ],
+    'notes' => [
+        'internal' => 'ملاحظة داخلية',
+        'internal_toggle' => 'ملاحظة داخلية (مخفية عن الطالب)',
+        'visible_to_student' => 'ظاهرة للطالب',
+        'confirm_public' => 'أؤكد نشر هذه الملاحظة للطالب ولا يمكن تعديلها لاحقاً.',
+    ],
+    'validation' => [
+        'public_note_confirmation' => 'يرجى تأكيد نشر الملاحظة للطالب قبل الحفظ.',
+    ],
+    'events' => [
+        'title' => 'سجل الطلب',
+        'created_at' => 'الوقت',
+        'type' => 'الإجراء',
+        'actor' => 'بواسطة',
+        'department_change' => 'من - إلى',
+        'reason' => 'السبب / الملاحظة',
+        'visibility' => 'الظهور',
+        'types' => [
+            'created' => 'إنشاء',
+            'routed' => 'توجيه',
+            'redirected' => 'إعادة توجيه',
+            'status_changed' => 'تغيير الحالة',
+            'note' => 'ملاحظة',
+        ],
+    ],
+];
