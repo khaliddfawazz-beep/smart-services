@@ -119,17 +119,52 @@ class DevelopmentDataSeeder extends Seeder
             );
 
             if ($number <= 3) {
-                AiResult::firstOrCreate(
-                    ['service_request_id' => $serviceRequest->id],
+                $analysis = AiResult::firstOrCreate(
                     [
+                        'student_id' => $student->id,
                         'input_text' => $serviceRequest->description,
+                    ],
+                    [
                         'raw_response' => ['seeded' => true],
                         'parsed_data' => [
                             'suggested_department_id' => $suggestedDepartment->id,
                         ],
+                        'model' => 'development-seed',
+                        'prompt_version' => 'seed-v1',
+                        'status' => 'success',
+                        'suggested_type' => $serviceRequest->type->value,
+                        'suggested_priority' => $serviceRequest->priority->value,
+                        'suggested_department_id' => $suggestedDepartment->id,
+                        'summary' => "Development analysis for request {$number}.",
+                        'confidence' => '0.9000',
+                        'outcome' => 'submitted',
                     ],
                 );
+
+                if ($serviceRequest->ai_result_id !== $analysis->id) {
+                    $serviceRequest->forceFill(['ai_result_id' => $analysis->id])->save();
+                }
             }
+        }
+
+        foreach ([3, 4] as $studentOffset) {
+            $student = $students[$studentOffset];
+            $inputText = "Development analysis solved without a ticket for student {$studentOffset}.";
+
+            AiResult::firstOrCreate(
+                [
+                    'student_id' => $student->id,
+                    'input_text' => $inputText,
+                ],
+                [
+                    'raw_response' => ['seeded' => true, 'solved' => true],
+                    'parsed_data' => ['resolution' => 'self_service'],
+                    'model' => 'development-seed',
+                    'prompt_version' => 'seed-v1',
+                    'status' => 'success',
+                    'outcome' => 'solved',
+                ],
+            );
         }
 
         foreach ([

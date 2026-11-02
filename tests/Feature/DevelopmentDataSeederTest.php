@@ -24,8 +24,16 @@ test('development seeder creates the deterministic demo dataset idempotently', f
         expect(User::query()->where('role', UserRole::STUDENT->value)->count())->toBe(5)
             ->and(ServiceRequest::query()->count())->toBe(20)
             ->and(RequestEvent::query()->where('event_type', 'created')->count())->toBe(20)
-            ->and(AiResult::query()->count())->toBe(3)
+            ->and(AiResult::query()->count())->toBe(5)
             ->and(KnowledgeArticle::query()->count())->toBe(8);
+
+        $linkedRequests = ServiceRequest::query()->whereNotNull('ai_result_id')->get();
+        $standaloneAnalyses = AiResult::query()->where('outcome', 'solved')->get();
+
+        expect($linkedRequests)->toHaveCount(3)
+            ->and($linkedRequests->every(fn (ServiceRequest $request): bool => $request->aiResult !== null))->toBeTrue()
+            ->and($standaloneAnalyses)->toHaveCount(2)
+            ->and($standaloneAnalyses->every(fn (AiResult $analysis): bool => $analysis->ticket === null))->toBeTrue();
 
         $students = User::query()->where('role', UserRole::STUDENT->value)->get();
         $studentIds = $students->pluck('student_id');
@@ -53,7 +61,7 @@ test('development seeder creates the deterministic demo dataset idempotently', f
         expect(User::query()->where('role', UserRole::STUDENT->value)->count())->toBe(5)
             ->and(ServiceRequest::query()->count())->toBe(20)
             ->and(RequestEvent::query()->where('event_type', 'created')->count())->toBe(20)
-            ->and(AiResult::query()->count())->toBe(3)
+            ->and(AiResult::query()->count())->toBe(5)
             ->and(KnowledgeArticle::query()->count())->toBe(8);
     } finally {
         if ($previousEnvironment === null) {

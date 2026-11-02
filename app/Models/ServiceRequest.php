@@ -49,8 +49,13 @@ class ServiceRequest extends Model
         return $this->hasMany(RequestEvent::class, 'request_id');
     }
 
-    public function aiResults(): HasMany
+    public function aiResult(): BelongsTo
     {
-        return $this->hasMany(AiResult::class, 'service_request_id');
+        return $this->belongsTo(AiResult::class, 'ai_result_id');
+    }
+
+    public function aiResults(): BelongsTo
+    {
+        return $this->aiResult();
     }
 }

@@ -2,9 +2,8 @@
 
 namespace App\Models;
 
-use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 use LogicException;
@@ -21,12 +20,14 @@ class RequestEvent extends Model
         'reason',
         'actor_id',
         'is_internal',
+        'metadata',
     ];
 
     protected function casts(): array
     {
         return [
             'is_internal' => 'boolean',
+            'metadata' => 'array',
         ];
     }
 
@@ -44,8 +45,7 @@ class RequestEvent extends Model
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->whereHas('request', fn (Builder $requestQuery): Builder =>
-            $requestQuery->where('current_department_id', $user->department_id)
+        return $query->whereHas('request', fn (Builder $requestQuery): Builder => $requestQuery->where('current_department_id', $user->department_id)
         );
     }
 
