@@ -10,6 +10,8 @@ use App\Models\User;
 use Filament\Tables\Table;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
+uses()->group('safety-net');
+
 test('dashboard widget data is isolated to the authenticated head department', function () {
     $departmentA = Department::create(['name' => 'IT Support']);
     $departmentB = Department::create(['name' => 'Student Affairs']);

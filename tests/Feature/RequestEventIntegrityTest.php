@@ -9,6 +9,8 @@ use App\Services\AddRequestNote;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
+uses()->group('safety-net');
+
 beforeEach(function () {
     $this->department = Department::create(['name' => 'IT Support']);
     $this->otherDepartment = Department::create(['name' => 'Student Affairs']);

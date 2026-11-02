@@ -5,6 +5,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 
+uses()->group('safety-net');
+
 /**
  * @see https://laravel.com/docs/12.x/http-tests
  * @see https://laravel.com/docs/12.x/sanctum#issuing-api-tokens

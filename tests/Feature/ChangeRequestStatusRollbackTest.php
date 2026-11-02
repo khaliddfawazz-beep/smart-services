@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\ChangeRequestStatus;
 use Illuminate\Support\Facades\Event;
 
+uses()->group('safety-net');
+
 test('status change rolls back request changes when audit event creation fails', function () {
     $department = Department::create(['name' => 'IT Support']);
     $suggestedDepartment = Department::create(['name' => 'Student Affairs']);

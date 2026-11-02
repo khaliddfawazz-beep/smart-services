@@ -9,6 +9,8 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
+uses()->group('safety-net');
+
 beforeEach(function () {
     $this->department = Department::create(['name' => 'IT Support']);
     $this->otherDepartment = Department::create(['name' => 'Student Affairs']);

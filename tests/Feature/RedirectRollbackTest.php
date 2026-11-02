@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\RedirectRequest;
 use Illuminate\Support\Facades\Event;
 
+uses()->group('safety-net');
+
 test('redirect rolls back request changes when audit event creation fails', function () {
     $sourceDepartment = Department::create(['name' => 'IT Support']);
     $targetDepartment = Department::create(['name' => 'Maintenance']);

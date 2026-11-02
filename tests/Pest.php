@@ -15,6 +15,9 @@ pest()->extend(Tests\TestCase::class)
     ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
 
+pest()->group('safety-net')->in('Feature/SafetyNetTest.php');
+pest()->group('schema-contract')->in('Feature/SchemaContractTest.php');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
