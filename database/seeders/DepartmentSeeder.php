@@ -15,15 +15,33 @@ class DepartmentSeeder extends Seeder
         $defaultPassword = env('DEPARTMENT_HEAD_PASSWORD', 'ChangeMe123!');
 
         $departments = [
-            'IT Support',
-            'Maintenance & Facilities',
-            'Student Affairs',
+            [
+                'slug' => 'it_support',
+                'name' => 'IT Support',
+                'description' => 'Information technology support services: خدمات دعم تقنية المعلومات',
+            ],
+            [
+                'slug' => 'maintenance_facilities',
+                'name' => 'Maintenance & Facilities',
+                'description' => 'Campus facilities and maintenance: خدمات صيانة مرافق الحرم',
+            ],
+            [
+                'slug' => 'student_affairs',
+                'name' => 'Student Affairs',
+                'description' => 'Student administrative services: الخدمات الإدارية للطلاب',
+            ],
         ];
 
-        foreach ($departments as $index => $name) {
-            $department = Department::firstOrCreate(['name' => $name]);
+        foreach ($departments as $data) {
+            $department = Department::updateOrCreate(
+                ['slug' => $data['slug']],
+                [
+                    'name' => $data['name'],
+                    'description' => $data['description'],
+                ],
+            );
 
-            $email = match ($name) {
+            $email = match ($data['name']) {
                 'IT Support' => 'it.head@smart-services.local',
                 'Maintenance & Facilities' => 'maintenance.head@smart-services.local',
                 'Student Affairs' => 'student-affairs.head@smart-services.local',
@@ -33,7 +51,7 @@ class DepartmentSeeder extends Seeder
             User::firstOrCreate(
                 ['email' => $email],
                 [
-                    'name' => $name . ' Head',
+                    'name' => $data['name'].' Head',
                     'department_id' => $department->id,
                     'role' => UserRole::DEPARTMENT_HEAD->value,
                     'password' => Hash::make($defaultPassword),

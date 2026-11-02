@@ -2,17 +2,17 @@
 
 namespace App\Filament\Admin\Resources\KnowledgeArticles\Schemas;
 
+use App\Models\Category;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
-// Filament v4 docs: https://filamentphp.com/docs/4.x/resources/overview.md
+// Filament v4 docs: https://filamentphp.com/docs/4.x/forms/select
 class KnowledgeArticleForm
 {
     public static function configure(Schema $schema): Schema
@@ -25,12 +25,15 @@ class KnowledgeArticleForm
                     ->maxLength(255),
                 Select::make('category_id')
                     ->label(__('knowledge_articles.fields.category'))
-                    ->relationship(
-                        name: 'category',
-                        titleAttribute: 'name',
-                        modifyQueryUsing: fn (Builder $query): Builder => $query
-                            ->where('department_id', Auth::user()?->department_id),
-                    )
+                    ->options(fn (): array => Category::query()
+                        ->active()
+                        ->where('department_id', Auth::user()?->department_id)
+                        ->orderBy('sort_order')
+                        ->get()
+                        ->mapWithKeys(fn (Category $category): array => [
+                            $category->getKey() => $category->localized_name,
+                        ])
+                        ->all())
                     ->searchable()
                     ->preload(),
                 Textarea::make('content')

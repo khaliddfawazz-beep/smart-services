@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\KnowledgeArticle;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Livewire\Livewire;
 
 uses()->group('safety-net');
@@ -23,12 +24,16 @@ beforeEach(function () {
         'department_id' => $this->otherDepartment->id,
     ]);
     $this->ownCategory = Category::create([
-        'name' => 'Accounts',
+        'key' => 'accounts',
         'department_id' => $this->department->id,
+        'name_ar' => 'الحسابات',
+        'name_en' => 'Accounts',
     ]);
     $this->otherCategory = Category::create([
-        'name' => 'Facilities',
+        'key' => 'facilities',
         'department_id' => $this->otherDepartment->id,
+        'name_ar' => 'المرافق',
+        'name_en' => 'Facilities',
     ]);
     $this->ownArticle = KnowledgeArticle::forceCreate([
         'department_id' => $this->department->id,
@@ -60,7 +65,7 @@ test('department heads cannot view, edit, or delete another department article',
 test('forged article ownership fields are replaced with the authenticated head values', function () {
     $this->actingAs($this->head);
 
-    $page = new CreateKnowledgeArticle();
+    $page = new CreateKnowledgeArticle;
     $method = new ReflectionMethod($page, 'handleRecordCreation');
     $method->setAccessible(true);
     $article = $method->invoke($page, [
@@ -93,4 +98,40 @@ test('category relationship rejects categories owned by another department', fun
         ->assertHasFormErrors(['category_id']);
 
     expect(KnowledgeArticle::query()->where('title', 'Invalid category article')->exists())->toBeFalse();
+});
+
+test('knowledge article category options contain only active department categories ordered by sort order', function () {
+    $this->laterCategory = Category::create([
+        'key' => 'software',
+        'department_id' => $this->department->id,
+        'name_ar' => 'البرمجيات',
+        'name_en' => 'Software',
+        'sort_order' => 2,
+    ]);
+    Category::create([
+        'key' => 'inactive',
+        'department_id' => $this->department->id,
+        'name_ar' => 'غير نشط',
+        'name_en' => 'Inactive',
+        'is_active' => false,
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($this->head);
+    Filament::setCurrentPanel('admin');
+    $originalLocale = app()->getLocale();
+
+    try {
+        app()->setLocale('en');
+
+        Livewire::test(CreateKnowledgeArticle::class)
+            ->assertFormFieldExists('category_id', fn (Select $field): bool => (
+                $field->getOptions() === [
+                    $this->ownCategory->id => 'Accounts',
+                    $this->laterCategory->id => 'Software',
+                ]
+            ));
+    } finally {
+        app()->setLocale($originalLocale);
+    }
 });

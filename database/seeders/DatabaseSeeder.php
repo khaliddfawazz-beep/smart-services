@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(DepartmentSeeder::class);
+        $this->call(CategorySeeder::class);
 
         if (! app()->isProduction()) {
             $this->call(DevelopmentDataSeeder::class);

@@ -25,3 +25,10 @@
 ## Required instruction
 
 Always read the official Filament v4 docs before generating Filament code.
+## PROJECT WORKING RULES (apply to every task)
+- Environment: Windows PowerShell. Default tests (SQLite): `php artisan test`. MySQL tests: `.\vendor\bin\pest --configuration=phpunit.mysql.xml [--group=...]`. Groups: `safety-net` must ALWAYS stay green on SQLite and MySQL. `schema-contract` is MySQL-only and describes the target database design: NEVER edit a contract test to make it pass; if you think one is wrong, report it and stop. Never run tests against the `smart_services` development database.
+- Database changes: NEW alter migrations only. Never edit an existing migration file. Every migration has a working `down()` and succeeds on `migrate:fresh`. If existing rows would violate a new constraint, fail with a clear message instead of deleting data. Never run `migrate:fresh`, `db:wipe` or any destructive command: tell me to run it.
+- Docs first: read the Laravel 12 docs (and Filament v4 docs for dashboard work) and confirm every class/method name against `vendor/` or the existing code. Never invent columns, classes, methods, enum cases, routes, middleware aliases or config keys. Unclear items go under "Needs confirmation" and you ask me.
+- Scope discipline: do only the listed tasks, no unrelated refactoring, no extra packages. List every file changed. Cite the docs page above each new class.
+- Intentional behavior changes: if a task changes behavior covered by an existing test, update that test and list each changed assertion with the reason. Never weaken a test silently.
+- Reporting: finish every task with: files changed, docs used, "Needs confirmation", test results before and after (both databases when relevant), and the exact commands I must run. Then STOP and wait for my confirmation.

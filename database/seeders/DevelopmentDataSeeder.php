@@ -38,8 +38,15 @@ class DevelopmentDataSeeder extends Seeder
             'Student Affairs',
         ];
 
-        $departments = collect($departmentNames)
-            ->mapWithKeys(fn (string $name): array => [$name => Department::firstOrCreate(['name' => $name])]);
+        $departmentSlugs = [
+            'IT Support' => 'it_support',
+            'Maintenance & Facilities' => 'maintenance_facilities',
+            'Student Affairs' => 'student_affairs',
+        ];
+        $departments = collect($departmentSlugs)
+            ->mapWithKeys(fn (string $slug, string $name): array => [
+                $name => Department::firstOrCreate(['slug' => $slug], ['name' => $name]),
+            ]);
 
         $studentEmailDomain = strtolower((string) config('auth.student_email_domain'));
         $students = collect(range(1, 5))->map(function (int $number) use ($studentEmailDomain, $studentPassword): User {
