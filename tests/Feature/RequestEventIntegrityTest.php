@@ -25,7 +25,7 @@ beforeEach(function () {
     ]);
 
     $this->serviceRequest = ServiceRequest::query()->forceCreate([
-        'user_id' => $this->head->id,
+        'student_id' => $this->head->id,
         'title' => 'Network access',
         'description' => 'Unable to connect',
         'type' => 'issue',
@@ -56,7 +56,7 @@ test('request event policy permits same-department reads but denies every mutati
 
 test('request event department scope only returns events for the authenticated head department', function () {
     $otherRequest = ServiceRequest::query()->forceCreate([
-        'user_id' => $this->otherHead->id,
+        'student_id' => $this->otherHead->id,
         'title' => 'Student affairs request',
         'description' => 'Request description',
         'type' => 'issue',

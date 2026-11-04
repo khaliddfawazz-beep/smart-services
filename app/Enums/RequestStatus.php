@@ -12,7 +12,6 @@ enum RequestStatus: string implements HasLabel, HasColor
     case IN_PROGRESS = 'in_progress';
     case RESOLVED = 'resolved';
     case CLOSED = 'closed';
-    case REDIRECTED = 'redirected';
 
     public function getLabel(): string
     {
@@ -27,7 +26,6 @@ enum RequestStatus: string implements HasLabel, HasColor
             self::IN_PROGRESS => 'warning',
             self::RESOLVED => 'success',
             self::CLOSED => 'gray',
-            self::REDIRECTED => 'danger',
         };
     }
 }

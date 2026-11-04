@@ -9,6 +9,7 @@ use App\Models\ServiceRequest;
 use App\Models\User;
 use Filament\Tables\Table;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\DB;
 
 uses()->group('safety-net');
 
@@ -27,7 +28,7 @@ test('dashboard widget data is isolated to the authenticated head department', f
 
     $makeRequest = function (Department $department, User $requester, string $title, RequestStatus $status): ServiceRequest {
         return ServiceRequest::query()->forceCreate([
-            'user_id' => $requester->id,
+            'student_id' => $requester->id,
             'title' => $title,
             'description' => $title,
             'type' => 'issue',
@@ -39,7 +40,13 @@ test('dashboard widget data is isolated to the authenticated head department', f
 
     $newRequest = $makeRequest($departmentA, $student, 'A new today', RequestStatus::NEW);
     $makeRequest($departmentA, $student, 'A in progress', RequestStatus::IN_PROGRESS);
-    $makeRequest($departmentA, $student, 'A resolved', RequestStatus::RESOLVED);
+    $resolvedRequest = $makeRequest($departmentA, $student, 'A resolved', RequestStatus::RESOLVED);
+    $resolvedRequest->forceFill(['resolved_at' => now()])->save();
+    $staleResolvedRequest = $makeRequest($departmentA, $student, 'A old resolution', RequestStatus::RESOLVED);
+    DB::table('requests')->where('id', $staleResolvedRequest->id)->update([
+        'resolved_at' => now()->subWeeks(2),
+        'updated_at' => now(),
+    ]);
 
     foreach (range(1, 7) as $number) {
         $makeRequest($departmentB, $student, "B request {$number}", RequestStatus::NEW);
@@ -52,14 +59,14 @@ test('dashboard widget data is isolated to the authenticated head department', f
     $stats = $statsMethod->invoke(new DepartmentRequestStats());
 
     expect(array_map(fn (Stat $stat): mixed => $stat->getValue(), $stats))
-        ->toBe([3, 1, 1, 1]);
+        ->toBe([4, 1, 1, 1]);
 
     $tableWidget = new LatestRequestsTable();
     $table = $tableWidget->table(Table::make($tableWidget));
     $latestRequests = $table->getQuery()->get();
 
-    expect($latestRequests)->toHaveCount(3)
+    expect($latestRequests)->toHaveCount(4)
         ->and($latestRequests->pluck('title')->all())
-        ->toContain('A new today', 'A in progress', 'A resolved')
+        ->toContain('A new today', 'A in progress', 'A resolved', 'A old resolution')
         ->not->toContain('B request 1');
 });

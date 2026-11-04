@@ -19,7 +19,7 @@ test('status change rolls back request changes when audit event creation fails',
         'department_id' => $department->id,
     ]);
     $serviceRequest = ServiceRequest::query()->forceCreate([
-        'user_id' => $actor->id,
+        'student_id' => $actor->id,
         'title' => 'Network issue',
         'description' => 'Request description',
         'type' => 'issue',

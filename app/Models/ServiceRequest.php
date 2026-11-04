@@ -2,15 +2,23 @@
 
 namespace App\Models;
 
+use App\Enums\RoutingSource;
 use App\Enums\RequestPriority;
 use App\Enums\RequestStatus;
 use App\Enums\RequestType;
+use Database\Factories\ServiceRequestFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class ServiceRequest extends Model
 {
+    /** @use HasFactory<ServiceRequestFactory> */
+    use HasFactory;
+
     protected $table = 'requests';
 
     protected $fillable = [
@@ -18,9 +26,7 @@ class ServiceRequest extends Model
         'description',
         'type',
         'priority',
-        'status',
-        'current_department_id',
-        'user_id',
+        'category_id',
     ];
 
     protected function casts(): array
@@ -29,24 +35,51 @@ class ServiceRequest extends Model
             'type' => RequestType::class,
             'priority' => RequestPriority::class,
             'status' => RequestStatus::class,
+            'routing_source' => RoutingSource::class,
+            'student_id' => 'integer',
             'current_department_id' => 'integer',
-            'user_id' => 'integer',
+            'ai_suggested_department_id' => 'integer',
+            'ai_result_id' => 'integer',
+            'category_id' => 'integer',
+            'resolved_at' => 'datetime',
+            'closed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (ServiceRequest $request): void {
+            if ($request->category_id === null) {
+                return;
+            }
+
+            $validCategory = Category::query()
+                ->active()
+                ->whereKey($request->category_id)
+                ->where('department_id', $request->current_department_id)
+                ->exists();
+
+            if (! $validCategory) {
+                throw ValidationException::withMessages([
+                    'category_id' => __('requests.validation.category_department'),
+                ]);
+            }
+        });
+    }
+
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'student_id');
     }
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->student();
     }
 
-    public function currentDepartment(): BelongsTo
+    public function category(): BelongsTo
     {
-        return $this->belongsTo(Department::class, 'current_department_id');
-    }
-
-    public function requestEvents(): HasMany
-    {
-        return $this->hasMany(RequestEvent::class, 'request_id');
+        return $this->belongsTo(Category::class);
     }
 
     public function aiResult(): BelongsTo
@@ -57,5 +90,30 @@ class ServiceRequest extends Model
     public function aiResults(): BelongsTo
     {
         return $this->aiResult();
+    }
+
+    public function currentDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'current_department_id');
+    }
+
+    public function suggestedDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'ai_suggested_department_id');
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(RequestEvent::class, 'request_id');
+    }
+
+    public function requestEvents(): HasMany
+    {
+        return $this->events();
+    }
+
+    public function scopeRedirected(Builder $query): Builder
+    {
+        return $query->whereHas('events', fn (Builder $events): Builder => $events->where('event_type', 'redirected'));
     }
 }

@@ -46,7 +46,7 @@ class DepartmentRequestStats extends StatsOverviewWidget
                 __('dashboard.stats.resolved_this_week'),
                 $requests()
                     ->where('status', RequestStatus::RESOLVED->value)
-                    ->whereBetween('updated_at', $thisWeek)
+                    ->whereBetween('resolved_at', $thisWeek)
                     ->count(),
             ),
         ];

@@ -31,7 +31,7 @@ class RequestsTable
             ->columns([
                 TextColumn::make('id')->sortable(),
                 TextColumn::make('title')->label(__('requests.fields.title'))->searchable()->limit(40),
-                TextColumn::make('user.name')->label(__('requests.fields.student'))->sortable()->searchable(),
+                TextColumn::make('student.name')->label(__('requests.fields.student'))->sortable()->searchable(),
                 TextColumn::make('type')
                     ->label(__('requests.fields.type'))
                     ->sortable()
@@ -77,17 +77,14 @@ class RequestsTable
                         Select::make('status')
                             ->label(__('requests.fields.new_status'))
                             ->options(function (ServiceRequest $record): array {
-                                $allowed = match ($record->status) {
-                                    RequestStatus::NEW => [RequestStatus::ROUTED, RequestStatus::IN_PROGRESS],
-                                    RequestStatus::ROUTED => [RequestStatus::IN_PROGRESS, RequestStatus::RESOLVED],
-                                    RequestStatus::IN_PROGRESS => [RequestStatus::RESOLVED, RequestStatus::CLOSED],
-                                    RequestStatus::RESOLVED => [RequestStatus::CLOSED],
-                                    RequestStatus::REDIRECTED => [RequestStatus::IN_PROGRESS, RequestStatus::ROUTED],
-                                    default => [],
-                                };
+                                $allowed = ChangeRequestStatus::VALID_TRANSITIONS[$record->status->value] ?? [];
 
                                 return collect($allowed)
-                                    ->mapWithKeys(fn (RequestStatus $status): array => [$status->value => $status->getLabel()])
+                                    ->mapWithKeys(function (string $status): array {
+                                        $status = RequestStatus::from($status);
+
+                                        return [$status->value => $status->getLabel()];
+                                    })
                                     ->all();
                             })
                             ->required(),

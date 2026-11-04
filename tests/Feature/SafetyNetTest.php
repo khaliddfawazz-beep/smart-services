@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\RequestStatus;
+use App\Enums\RequestType;
+use App\Enums\RequestPriority;
 use App\Enums\UserRole;
 use App\Filament\Admin\Resources\KnowledgeArticles\Pages\ListKnowledgeArticles;
 use App\Filament\Admin\Resources\Requests\Pages\ListRequests;
@@ -27,7 +29,7 @@ function safetyNetMakeRequest(
     ?Department $suggestedDepartment = null,
 ): ServiceRequest {
     return ServiceRequest::query()->forceCreate([
-        'user_id' => $requester->id,
+        'student_id' => $requester->id,
         'title' => $title,
         'description' => $title,
         'type' => 'issue',
@@ -132,12 +134,19 @@ test('redirect changes the current department, preserves the AI suggestion, and 
         'department_id' => $sourceDepartment->id,
     ]);
     $student = User::factory()->create(['role' => UserRole::STUDENT]);
+    $category = Category::create([
+        'department_id' => $sourceDepartment->id,
+        'key' => 'network',
+        'name_ar' => 'الشبكة',
+        'name_en' => 'Network',
+    ]);
     $request = safetyNetMakeRequest(
         $student,
         $sourceDepartment,
         'Redirectable request',
         suggestedDepartment: $suggestedDepartment,
     );
+    $request->forceFill(['category_id' => $category->id])->save();
 
     $updated = app(RedirectRequest::class)->handle(
         $request,
@@ -149,10 +158,14 @@ test('redirect changes the current department, preserves the AI suggestion, and 
 
     expect($updated->current_department_id)->toBe($targetDepartment->id)
         ->and($updated->ai_suggested_department_id)->toBe($suggestedDepartment->id)
-        ->and($updated->status)->toBe(RequestStatus::REDIRECTED)
+        ->and($updated->status)->toBe(RequestStatus::ROUTED)
+        ->and($updated->category_id)->toBeNull()
+        ->and($updated->type)->toBe(RequestType::ISSUE)
+        ->and($updated->priority)->toBe(RequestPriority::MEDIUM)
         ->and($event->event_type)->toBe('redirected')
         ->and($event->from_value)->toBe((string) $sourceDepartment->id)
-        ->and($event->to_value)->toBe((string) $targetDepartment->id);
+        ->and($event->to_value)->toBe((string) $targetDepartment->id)
+        ->and($event->metadata)->toBe(['previous_category_id' => $category->id]);
 });
 
 test('knowledge article listing is scoped to the authenticated department', function () {

@@ -22,7 +22,7 @@ class RequestForm
                         'service_request' => 'Service Request',
                         'inquiry' => 'Inquiry',
                     ])
-                    ->required(),
+                    ->placeholder(__('requests.type.unclassified')),
                 Select::make('priority')
                     ->options([
                         'low' => 'Low',
@@ -37,8 +37,9 @@ class RequestForm
                         'in_progress' => 'In Progress',
                         'resolved' => 'Resolved',
                         'closed' => 'Closed',
-                        'redirected' => 'Redirected',
                     ])
+                    ->disabled()
+                    ->dehydrated(false)
                     ->required(),
                 Textarea::make('description')
                     ->rows(4)

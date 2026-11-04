@@ -66,7 +66,12 @@ class User extends Authenticatable implements FilamentUser
 
     public function serviceRequests(): HasMany
     {
-        return $this->hasMany(ServiceRequest::class, 'user_id');
+        return $this->requests();
+    }
+
+    public function requests(): HasMany
+    {
+        return $this->hasMany(ServiceRequest::class, 'student_id');
     }
 
     public function isDepartmentHead(): bool

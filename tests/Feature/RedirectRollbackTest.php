@@ -20,7 +20,7 @@ test('redirect rolls back request changes when audit event creation fails', func
         'department_id' => $sourceDepartment->id,
     ]);
     $serviceRequest = ServiceRequest::query()->forceCreate([
-        'user_id' => $actor->id,
+        'student_id' => $actor->id,
         'title' => 'Facilities issue',
         'description' => 'Request description',
         'type' => 'issue',

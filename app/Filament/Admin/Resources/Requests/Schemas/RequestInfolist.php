@@ -15,8 +15,11 @@ class RequestInfolist
         return $schema
             ->components([
                 TextEntry::make('title')->label(__('requests.fields.title')),
-                TextEntry::make('user.name')->label(__('requests.fields.student')),
-                TextEntry::make('type')->label(__('requests.fields.type'))->badge(),
+                TextEntry::make('student.name')->label(__('requests.fields.student')),
+                TextEntry::make('type')
+                    ->label(__('requests.fields.type'))
+                    ->formatStateUsing(fn (?RequestType $state): string => $state?->getLabel() ?? __('requests.type.unclassified'))
+                    ->badge(),
                 TextEntry::make('priority')->label(__('requests.fields.priority'))->badge(),
                 TextEntry::make('status')->label(__('requests.fields.status'))->badge(),
                 TextEntry::make('currentDepartment.name')->label(__('requests.fields.current_department')),

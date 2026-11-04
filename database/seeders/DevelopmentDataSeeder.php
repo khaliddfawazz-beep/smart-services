@@ -87,21 +87,31 @@ class DevelopmentDataSeeder extends Seeder
             $suggestedDepartment = ($number % 4 === 0)
                 ? $departments[$departmentNames[($departmentIndex + 1) % count($departmentNames)]]
                 : $department;
+            $status = $statuses[($number - 1) % count($statuses)];
+            $category = $number % 3 === 0
+                ? null
+                : $department->categories()->active()->orderBy('sort_order')->firstOrFail();
+            $type = $number % 5 === 0
+                ? null
+                : $types[($number - 1) % count($types)];
 
             $serviceRequest = ServiceRequest::query()->firstOrNew([
                 'title' => "Development request {$number}",
             ]);
             $serviceRequest->fill([
-                'user_id' => $student->id,
                 'title' => "Development request {$number}",
                 'description' => "Deterministic development request {$number}.",
-                'type' => $types[($number - 1) % count($types)],
+                'type' => $type,
                 'priority' => $priorities[($number - 1) % count($priorities)],
-                'status' => $statuses[($number - 1) % count($statuses)],
-                'current_department_id' => $department->id,
+                'category_id' => $category?->id,
             ]);
             $serviceRequest->forceFill([
+                'student_id' => $student->id,
+                'status' => $status,
+                'current_department_id' => $department->id,
                 'ai_suggested_department_id' => $suggestedDepartment->id,
+                'resolved_at' => $status === RequestStatus::RESOLVED ? now()->subDays($number) : null,
+                'closed_at' => $status === RequestStatus::CLOSED ? now()->subDays($number) : null,
             ]);
             $serviceRequest->save();
 
@@ -132,7 +142,7 @@ class DevelopmentDataSeeder extends Seeder
                         'model' => 'development-seed',
                         'prompt_version' => 'seed-v1',
                         'status' => 'success',
-                        'suggested_type' => $serviceRequest->type->value,
+                        'suggested_type' => $serviceRequest->type?->value,
                         'suggested_priority' => $serviceRequest->priority->value,
                         'suggested_department_id' => $suggestedDepartment->id,
                         'summary' => "Development analysis for request {$number}.",

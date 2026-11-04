@@ -14,7 +14,7 @@ uses()->group('safety-net');
 function createRequestForAiResult(User $student, Department $department, ?int $aiResultId = null): ServiceRequest
 {
     return ServiceRequest::query()->forceCreate([
-        'user_id' => $student->id,
+        'student_id' => $student->id,
         'title' => 'AI-linked request',
         'description' => 'Request description',
         'type' => 'issue',

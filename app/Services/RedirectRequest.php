@@ -22,11 +22,15 @@ class RedirectRequest
 
         return DB::transaction(function () use ($serviceRequest, $newDepartmentId, $reason, $actor) {
             $previousDepartmentId = $serviceRequest->current_department_id;
+            $previousCategoryId = $serviceRequest->category_id;
 
-            $serviceRequest->update([
+            $serviceRequest->forceFill([
                 'current_department_id' => $newDepartmentId,
-                'status' => RequestStatus::REDIRECTED,
-            ]);
+                'status' => RequestStatus::ROUTED,
+                'category_id' => null,
+                'resolved_at' => null,
+                'closed_at' => null,
+            ])->save();
 
             RequestEvent::create([
                 'request_id' => $serviceRequest->id,
@@ -35,6 +39,7 @@ class RedirectRequest
                 'to_value' => (string) $newDepartmentId,
                 'reason' => $reason,
                 'actor_id' => $actor->id,
+                'metadata' => ['previous_category_id' => $previousCategoryId],
             ]);
 
             return $serviceRequest->fresh();

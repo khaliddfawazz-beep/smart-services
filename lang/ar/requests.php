@@ -22,7 +22,6 @@ return [
         'in_progress' => 'قيد التنفيذ',
         'resolved' => 'تم الحل',
         'closed' => 'مغلق',
-        'redirected' => 'تم التحويل',
     ],
     'priority' => [
         'low' => 'منخفض',
@@ -33,6 +32,7 @@ return [
         'issue' => 'مشكلة',
         'service_request' => 'طلب خدمة',
         'inquiry' => 'استفسار',
+        'unclassified' => 'غير مصنف',
     ],
     'filters' => [
         'status' => 'الحالة',
@@ -55,6 +55,7 @@ return [
     ],
     'validation' => [
         'public_note_confirmation' => 'يرجى تأكيد نشر الملاحظة للطالب قبل الحفظ.',
+        'category_department' => 'يجب أن يكون التصنيف نشطاً ويتبع القسم الحالي للطلب.',
     ],
     'events' => [
         'title' => 'سجل الطلب',

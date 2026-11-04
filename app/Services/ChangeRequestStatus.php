@@ -14,12 +14,11 @@ class ChangeRequestStatus
     /**
      * @var array<string, array<string>>
      */
-    private const VALID_TRANSITIONS = [
+    public const VALID_TRANSITIONS = [
         'new' => ['routed', 'in_progress'],
-        'routed' => ['in_progress', 'resolved'],
+        'routed' => ['in_progress', 'resolved', 'routed'],
         'in_progress' => ['resolved', 'closed'],
         'resolved' => ['closed'],
-        'redirected' => ['in_progress', 'routed'],
     ];
 
     public function handle(ServiceRequest $serviceRequest, RequestStatus $newStatus, User $actor): ServiceRequest
@@ -43,9 +42,11 @@ class ChangeRequestStatus
         return DB::transaction(function () use ($serviceRequest, $newStatus, $actor) {
             $previousStatus = $serviceRequest->status;
 
-            $serviceRequest->update([
+            $serviceRequest->forceFill([
                 'status' => $newStatus,
-            ]);
+                'resolved_at' => $newStatus === RequestStatus::RESOLVED ? now() : null,
+                'closed_at' => $newStatus === RequestStatus::CLOSED ? now() : null,
+            ])->save();
 
             RequestEvent::create([
                 'request_id' => $serviceRequest->id,

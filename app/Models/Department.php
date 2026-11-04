@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use Database\Factories\DepartmentFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Department extends Model
 {
+    /** @use HasFactory<DepartmentFactory> */
+    use HasFactory;
+
     protected $fillable = [
         'name',
         'slug',

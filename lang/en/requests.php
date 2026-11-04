@@ -22,7 +22,6 @@ return [
         'in_progress' => 'In Progress',
         'resolved' => 'Resolved',
         'closed' => 'Closed',
-        'redirected' => 'Redirected',
     ],
     'priority' => [
         'low' => 'Low',
@@ -33,6 +32,7 @@ return [
         'issue' => 'Issue',
         'service_request' => 'Service Request',
         'inquiry' => 'Inquiry',
+        'unclassified' => 'Unclassified',
     ],
     'filters' => [
         'status' => 'Status',
@@ -55,6 +55,7 @@ return [
     ],
     'validation' => [
         'public_note_confirmation' => 'Confirm that this note should be visible to the student before saving.',
+        'category_department' => 'The category must be active and belong to the request’s current department.',
     ],
     'events' => [
         'title' => 'Request history',
