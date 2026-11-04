@@ -16,6 +16,8 @@ class LatestRequestsTable extends TableWidget
 {
     use ScopedToDepartment;
 
+    protected static bool $isLazy = false;
+
     public static function canView(): bool
     {
         $user = Auth::user();
@@ -26,7 +28,7 @@ class LatestRequestsTable extends TableWidget
     public function table(Table $table): Table
     {
         $requests = static::scopeForCurrentDepartment(ServiceRequest::query())
-            ->orderByDesc('created_at')
+            ->orderByDesc('department_assigned_at')
             ->limit(5);
 
         return $table
@@ -36,8 +38,8 @@ class LatestRequestsTable extends TableWidget
                 TextColumn::make('id')->label(__('requests.fields.id')),
                 TextColumn::make('title')->label(__('requests.fields.title')),
                 TextColumn::make('status')->label(__('requests.fields.status'))->badge(),
-                TextColumn::make('created_at')
-                    ->label(__('requests.fields.created_at'))
+                TextColumn::make('department_assigned_at')
+                    ->label(__('requests.fields.received'))
                     ->dateTime(timezone: config('app.timezone')),
             ])
             ->recordUrl(fn (ServiceRequest $record): string => RequestResource::getUrl('view', ['record' => $record]))

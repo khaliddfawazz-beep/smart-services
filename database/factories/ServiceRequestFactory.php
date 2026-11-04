@@ -33,6 +33,8 @@ class ServiceRequestFactory extends Factory
             'priority' => fake()->randomElement(RequestPriority::cases()),
             'status' => $status,
             'current_department_id' => Department::factory(),
+            'department_assigned_at' => now(),
+            'redirect_count' => 0,
             'resolved_at' => $status === RequestStatus::RESOLVED ? now() : null,
             'closed_at' => $status === RequestStatus::CLOSED ? now() : null,
         ];

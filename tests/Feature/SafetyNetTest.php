@@ -100,11 +100,11 @@ test('a valid status transition succeeds and writes one event', function () {
         'department_id' => $department->id,
     ]);
     $student = User::factory()->create(['role' => UserRole::STUDENT]);
-    $request = safetyNetMakeRequest($student, $department, 'Routable request');
+    $request = safetyNetMakeRequest($student, $department, 'In-progress request');
 
-    $updated = app(ChangeRequestStatus::class)->handle($request, RequestStatus::ROUTED, $head);
+    $updated = app(ChangeRequestStatus::class)->handle($request, RequestStatus::IN_PROGRESS, $head);
 
-    expect($updated->status)->toBe(RequestStatus::ROUTED)
+    expect($updated->status)->toBe(RequestStatus::IN_PROGRESS)
         ->and(RequestEvent::query()->where('request_id', $request->id)->count())->toBe(1)
         ->and(RequestEvent::query()->where('request_id', $request->id)->value('event_type'))->toBe('status_changed');
 });
@@ -116,10 +116,10 @@ test('an invalid status transition fails without changing the request or writing
         'department_id' => $department->id,
     ]);
     $student = User::factory()->create(['role' => UserRole::STUDENT]);
-    $request = safetyNetMakeRequest($student, $department, 'Non-routable request');
+    $request = safetyNetMakeRequest($student, $department, 'Non-closable request');
 
     expect(fn () => app(ChangeRequestStatus::class)->handle($request, RequestStatus::CLOSED, $head))
-        ->toThrow(InvalidArgumentException::class);
+        ->toThrow(DomainException::class);
 
     expect($request->fresh()->status)->toBe(RequestStatus::NEW)
         ->and(RequestEvent::query()->where('request_id', $request->id)->count())->toBe(0);
@@ -158,7 +158,7 @@ test('redirect changes the current department, preserves the AI suggestion, and 
 
     expect($updated->current_department_id)->toBe($targetDepartment->id)
         ->and($updated->ai_suggested_department_id)->toBe($suggestedDepartment->id)
-        ->and($updated->status)->toBe(RequestStatus::ROUTED)
+        ->and($updated->status)->toBe(RequestStatus::NEW)
         ->and($updated->category_id)->toBeNull()
         ->and($updated->type)->toBe(RequestType::ISSUE)
         ->and($updated->priority)->toBe(RequestPriority::MEDIUM)

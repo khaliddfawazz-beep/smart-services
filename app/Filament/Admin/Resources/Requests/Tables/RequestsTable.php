@@ -19,8 +19,10 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class RequestsTable
@@ -29,32 +31,80 @@ class RequestsTable
     {
         return $table
             ->columns([
-                TextColumn::make('id')->sortable(),
-                TextColumn::make('title')->label(__('requests.fields.title'))->searchable()->limit(40),
-                TextColumn::make('student.name')->label(__('requests.fields.student'))->sortable()->searchable(),
-                TextColumn::make('type')
-                    ->label(__('requests.fields.type'))
-                    ->sortable()
-                    ->searchable()
-                    ->badge(),
-                TextColumn::make('priority')
-                    ->label(__('requests.fields.priority'))
-                    ->sortable()
-                    ->searchable()
-                    ->badge(),
-                TextColumn::make('status')
-                    ->label(__('requests.fields.status'))
-                    ->sortable()
-                    ->searchable()
-                    ->badge(),
-                TextColumn::make('created_at')->label(__('requests.fields.created_at'))->dateTime()->sortable(),
-            ])
+    TextColumn::make('id')
+        ->sortable()
+        ->toggleable(),
+
+    TextColumn::make('title')
+        ->label(__('requests.fields.title'))
+        ->searchable()
+        ->limit(40)
+        ->toggleable(),
+
+    TextColumn::make('student.name')
+        ->label(__('requests.fields.student'))
+        ->sortable()
+        ->searchable()
+        ->toggleable(),
+
+    TextColumn::make('type')
+        ->label(__('requests.fields.type'))
+        ->sortable()
+        ->searchable()
+        ->badge()
+        ->toggleable(),
+
+    TextColumn::make('priority')
+        ->label(__('requests.fields.priority'))
+        ->sortable()
+        ->searchable()
+        ->badge()
+        ->toggleable(),
+
+    TextColumn::make('status')
+        ->label(__('requests.fields.status'))
+        ->sortable()
+        ->searchable()
+        ->badge()
+        ->toggleable(),
+
+    TextColumn::make('redirected_indicator')
+        ->label(__('requests.fields.redirected'))
+        ->state(fn (ServiceRequest $record): ?string => $record->redirect_count > 0
+            ? __('requests.events.types.redirected')
+            : null)
+        ->badge()
+        ->color('warning')
+        ->toggleable(),
+
+    TextColumn::make('department_assigned_at')
+        ->label(__('requests.fields.received'))
+        ->dateTime('Y-m-d H:i') // <--- تم إصلاح الوقت هنا (أزلنا relative ووضعنا صيغة واضحة)
+        ->tooltip(fn ($state): ?string => $state?->timezone(config('app.timezone'))->toDateTimeString())
+        ->sortable()
+        ->toggleable(),
+
+    TextColumn::make('created_at')
+        ->label(__('requests.fields.submitted'))
+        ->dateTime('Y-m-d H:i')
+        ->sortable()
+        ->toggleable(isToggledHiddenByDefault: true),
+
+    TextColumn::make('updated_at')
+        ->label(__('requests.fields.last_updated'))
+        ->dateTime('Y-m-d H:i')
+        ->sortable()
+        ->toggleable(isToggledHiddenByDefault: true),
+])
             ->filters([
                 SelectFilter::make('status')
                     ->label(__('requests.filters.status'))
                     ->options(fn (): array => collect(RequestStatus::cases())
                         ->mapWithKeys(fn (RequestStatus $status): array => [$status->value => $status->getLabel()])
                         ->all()),
+                Filter::make('redirected_only')
+                    ->label(__('requests.filters.redirected_only'))
+                    ->query(fn (Builder $query): Builder => $query->where('redirect_count', '>', 0)),
                 SelectFilter::make('priority')
                     ->label(__('requests.filters.priority'))
                     ->options(fn (): array => collect(RequestPriority::cases())
@@ -66,25 +116,21 @@ class RequestsTable
                         ->mapWithKeys(fn (RequestType $type): array => [$type->value => $type->getLabel()])
                         ->all()),
             ])
-            ->defaultSort('created_at', 'desc')
+            ->defaultSort('department_assigned_at', 'desc')
             ->recordActions([
                 ViewAction::make(),
 
                 Action::make('changeStatus')
                     ->label(__('requests.actions.change_status'))
                     ->icon('heroicon-o-arrow-path')
+                    ->authorize('changeStatus')
+                    ->visible(fn (ServiceRequest $record): bool => $record->status->allowsStatusChange())
                     ->schema([
                         Select::make('status')
                             ->label(__('requests.fields.new_status'))
                             ->options(function (ServiceRequest $record): array {
-                                $allowed = ChangeRequestStatus::VALID_TRANSITIONS[$record->status->value] ?? [];
-
-                                return collect($allowed)
-                                    ->mapWithKeys(function (string $status): array {
-                                        $status = RequestStatus::from($status);
-
-                                        return [$status->value => $status->getLabel()];
-                                    })
+                                return collect($record->status->allowedTransitions())
+                                    ->mapWithKeys(fn (RequestStatus $status): array => [$status->value => $status->getLabel()])
                                     ->all();
                             })
                             ->required(),
@@ -99,6 +145,8 @@ class RequestsTable
                 Action::make('addNote')
                     ->label(__('requests.actions.add_note'))
                     ->icon('heroicon-o-document-text')
+                    ->authorize('addNote')
+                    ->visible(fn (ServiceRequest $record): bool => $record->status->allowsNote())
                     ->schema([
                         Textarea::make('note')
                             ->label(__('requests.fields.note'))
@@ -126,6 +174,8 @@ class RequestsTable
                 Action::make('redirect')
                     ->label(__('requests.actions.redirect'))
                     ->icon('heroicon-o-arrows-right-left')
+                    ->authorize('redirect')
+                    ->visible(fn (ServiceRequest $record): bool => $record->status->allowsRedirect())
                     ->schema([
                         Select::make('new_department_id')
                             ->label(__('requests.fields.new_department'))

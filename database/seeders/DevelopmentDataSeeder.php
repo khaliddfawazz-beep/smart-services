@@ -88,7 +88,11 @@ class DevelopmentDataSeeder extends Seeder
                 ? $departments[$departmentNames[($departmentIndex + 1) % count($departmentNames)]]
                 : $department;
             $status = $statuses[($number - 1) % count($statuses)];
-            $category = $number % 3 === 0
+            $isRedirected = in_array($number, [5, 11, 17], true);
+            $previousDepartment = $isRedirected
+                ? $departments[$departmentNames[($departmentIndex + count($departmentNames) - 1) % count($departmentNames)]]
+                : null;
+            $category = $isRedirected || $number % 3 === 0
                 ? null
                 : $department->categories()->active()->orderBy('sort_order')->firstOrFail();
             $type = $number % 5 === 0
@@ -98,6 +102,7 @@ class DevelopmentDataSeeder extends Seeder
             $serviceRequest = ServiceRequest::query()->firstOrNew([
                 'title' => "Development request {$number}",
             ]);
+            $createdAt = $serviceRequest->created_at ?? now()->subDays($number);
             $serviceRequest->fill([
                 'title' => "Development request {$number}",
                 'description' => "Deterministic development request {$number}.",
@@ -110,6 +115,8 @@ class DevelopmentDataSeeder extends Seeder
                 'status' => $status,
                 'current_department_id' => $department->id,
                 'ai_suggested_department_id' => $suggestedDepartment->id,
+                'department_assigned_at' => $isRedirected ? $createdAt->copy()->addHour() : $createdAt,
+                'redirect_count' => $isRedirected ? 1 : 0,
                 'resolved_at' => $status === RequestStatus::RESOLVED ? now()->subDays($number) : null,
                 'closed_at' => $status === RequestStatus::CLOSED ? now()->subDays($number) : null,
             ]);
@@ -127,6 +134,24 @@ class DevelopmentDataSeeder extends Seeder
                     'is_internal' => true,
                 ],
             );
+
+            if ($isRedirected) {
+                RequestEvent::firstOrCreate(
+                    [
+                        'request_id' => $serviceRequest->id,
+                        'event_type' => 'redirected',
+                    ],
+                    [
+                        'actor_id' => null,
+                        'from_value' => (string) $previousDepartment->id,
+                        'to_value' => (string) $department->id,
+                        'reason' => 'Development seed redirect',
+                        'metadata' => ['previous_category_id' => null],
+                        'is_internal' => true,
+                        'created_at' => $serviceRequest->department_assigned_at,
+                    ],
+                );
+            }
 
             if ($number <= 3) {
                 $analysis = AiResult::firstOrCreate(

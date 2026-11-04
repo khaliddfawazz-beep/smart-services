@@ -43,11 +43,17 @@ class ServiceRequest extends Model
             'category_id' => 'integer',
             'resolved_at' => 'datetime',
             'closed_at' => 'datetime',
+            'department_assigned_at' => 'datetime',
+            'redirect_count' => 'integer',
         ];
     }
 
     protected static function booted(): void
     {
+        static::creating(function (ServiceRequest $request): void {
+            $request->department_assigned_at ??= $request->created_at ?? now();
+        });
+
         static::saving(function (ServiceRequest $request): void {
             if ($request->category_id === null) {
                 return;
@@ -114,6 +120,6 @@ class ServiceRequest extends Model
 
     public function scopeRedirected(Builder $query): Builder
     {
-        return $query->whereHas('events', fn (Builder $events): Builder => $events->where('event_type', 'redirected'));
+        return $query->where('redirect_count', '>', 0);
     }
 }

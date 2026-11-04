@@ -7,17 +7,26 @@ use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
+use DomainException;
 
 class RedirectRequest
 {
     public function handle(ServiceRequest $serviceRequest, int $newDepartmentId, string $reason, User $actor): ServiceRequest
-    
     {
+        $currentStatus = $serviceRequest->status instanceof RequestStatus
+            ? $serviceRequest->status
+            : RequestStatus::tryFrom((string) $serviceRequest->status);
+
+        if (! $currentStatus || ! $currentStatus->allowsRedirect()) {
+            $status = $currentStatus?->value ?? (string) $serviceRequest->status;
+
+            throw new DomainException("A request with status [{$status}] cannot be redirected.");
+        }
+
         $currentDepartmentId = (int) ($serviceRequest->current_department_id ?? 0);
 
         if ($newDepartmentId === $currentDepartmentId) {
-            throw new InvalidArgumentException('The request cannot be redirected to the same department.');
+            throw new DomainException('The request cannot be redirected to the same department.');
         }
 
         return DB::transaction(function () use ($serviceRequest, $newDepartmentId, $reason, $actor) {
@@ -26,7 +35,9 @@ class RedirectRequest
 
             $serviceRequest->forceFill([
                 'current_department_id' => $newDepartmentId,
-                'status' => RequestStatus::ROUTED,
+                'status' => RequestStatus::NEW,
+                'department_assigned_at' => now(),
+                'redirect_count' => $serviceRequest->redirect_count + 1,
                 'category_id' => null,
                 'resolved_at' => null,
                 'closed_at' => null,

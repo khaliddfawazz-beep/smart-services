@@ -37,7 +37,7 @@ test('status change rolls back request changes when audit event creation fails',
     try {
         expect(fn () => app(ChangeRequestStatus::class)->handle(
             $serviceRequest,
-            RequestStatus::ROUTED,
+            RequestStatus::IN_PROGRESS,
             $actor,
         ))->toThrow(RuntimeException::class);
     } finally {

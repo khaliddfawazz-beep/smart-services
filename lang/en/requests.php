@@ -10,6 +10,10 @@ return [
         'status' => 'Status',
         'current_department' => 'Current Department',
         'created_at' => 'Created At',
+        'received' => 'Received',
+        'submitted' => 'Submitted',
+        'last_updated' => 'Last Updated',
+        'redirected' => 'Redirected',
         'reason' => 'Reason',
         'note' => 'Note',
         'new_status' => 'New Status',
@@ -18,7 +22,6 @@ return [
     ],
     'status' => [
         'new' => 'New',
-        'routed' => 'Routed',
         'in_progress' => 'In Progress',
         'resolved' => 'Resolved',
         'closed' => 'Closed',
@@ -36,6 +39,7 @@ return [
     ],
     'filters' => [
         'status' => 'Status',
+        'redirected_only' => 'Redirected only',
         'priority' => 'Priority',
         'type' => 'Type',
     ],
@@ -67,7 +71,6 @@ return [
         'visibility' => 'Visibility',
         'types' => [
             'created' => 'Created',
-            'routed' => 'Routed',
             'redirected' => 'Redirected',
             'status_changed' => 'Status changed',
             'note' => 'Note',

@@ -7,20 +7,10 @@ use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
+use DomainException;
 
 class ChangeRequestStatus
 {
-    /**
-     * @var array<string, array<string>>
-     */
-    public const VALID_TRANSITIONS = [
-        'new' => ['routed', 'in_progress'],
-        'routed' => ['in_progress', 'resolved', 'routed'],
-        'in_progress' => ['resolved', 'closed'],
-        'resolved' => ['closed'],
-    ];
-
     public function handle(ServiceRequest $serviceRequest, RequestStatus $newStatus, User $actor): ServiceRequest
     {
         $currentStatus = $serviceRequest->status instanceof RequestStatus
@@ -28,13 +18,13 @@ class ChangeRequestStatus
             : RequestStatus::tryFrom((string) $serviceRequest->status);
 
         if (! $currentStatus) {
-            throw new InvalidArgumentException('The current request status is invalid.');
+            throw new DomainException('The current request status is invalid.');
         }
 
-        $allowedTargets = self::VALID_TRANSITIONS[$currentStatus->value] ?? [];
+        $allowedTargets = $currentStatus->allowedTransitions();
 
-        if (! in_array($newStatus->value, $allowedTargets, true)) {
-            throw new InvalidArgumentException(
+        if (! in_array($newStatus, $allowedTargets, true)) {
+            throw new DomainException(
                 "Invalid status transition from {$currentStatus->value} to {$newStatus->value}."
             );
         }

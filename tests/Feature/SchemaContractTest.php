@@ -79,6 +79,8 @@ function contractRequestValues(User $student, ?Department $department): array
         'status' => 'new',
         'current_department_id' => $department?->id,
         'category_id' => null,
+        'department_assigned_at' => now(),
+        'redirect_count' => 0,
         'ai_result_id' => null,
         'idempotency_key' => uniqid('request-', true),
         'routing_source' => null,
@@ -268,7 +270,11 @@ test('the request status enum does not include redirected', function () {
     expect(RequestStatus::tryFrom('redirected'))->toBeNull();
 });
 
-test('redirecting a request leaves its status routed', function () {
+test('the request status enum does not include routed', function () {
+    expect(RequestStatus::tryFrom('routed'))->toBeNull();
+});
+
+test('redirecting a request sets its status to new', function () {
     $source = Department::create(['name' => 'Redirect source']);
     $target = Department::create(['name' => 'Redirect target']);
     $student = User::factory()->create(['role' => UserRole::STUDENT]);
@@ -280,7 +286,7 @@ test('redirecting a request leaves its status routed', function () {
 
     app(\App\Services\RedirectRequest::class)->handle($request, $target->id, 'Redirect reason', $head);
 
-    expect($request->fresh()->status)->toBe(RequestStatus::ROUTED);
+    expect($request->fresh()->status)->toBe(RequestStatus::NEW);
 });
 
 test('request events have a nullable JSON metadata column', function () {

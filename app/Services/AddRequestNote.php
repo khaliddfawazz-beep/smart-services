@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\RequestStatus;
 use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use DomainException;
 
 class AddRequestNote
 {
@@ -18,7 +20,15 @@ class AddRequestNote
         bool $confirmedPublic = false,
     ): RequestEvent
     {
-        Gate::forUser($actor)->authorize('update', $serviceRequest);
+        $status = $serviceRequest->status instanceof RequestStatus
+            ? $serviceRequest->status
+            : RequestStatus::tryFrom((string) $serviceRequest->status);
+
+        if (! $status || ! $status->allowsNote()) {
+            throw new DomainException('A note cannot be added to a closed request.');
+        }
+
+        Gate::forUser($actor)->authorize('addNote', $serviceRequest);
 
         if (! $isInternal && ! $confirmedPublic) {
             throw ValidationException::withMessages([

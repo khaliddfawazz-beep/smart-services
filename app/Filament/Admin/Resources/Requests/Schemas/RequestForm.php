@@ -33,7 +33,6 @@ class RequestForm
                 Select::make('status')
                     ->options([
                         'new' => 'New',
-                        'routed' => 'Routed',
                         'in_progress' => 'In Progress',
                         'resolved' => 'Resolved',
                         'closed' => 'Closed',

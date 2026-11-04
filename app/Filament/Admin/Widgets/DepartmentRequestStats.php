@@ -15,6 +15,8 @@ class DepartmentRequestStats extends StatsOverviewWidget
 {
     use ScopedToDepartment;
 
+    protected static bool $isLazy = false;
+
     public static function canView(): bool
     {
         $user = Auth::user();
@@ -32,10 +34,9 @@ class DepartmentRequestStats extends StatsOverviewWidget
         return [
             Stat::make(__('dashboard.stats.total_requests'), $requests()->count()),
             Stat::make(
-                __('dashboard.stats.new_today'),
+                __('dashboard.stats.received_today'),
                 $requests()
-                    ->where('status', RequestStatus::NEW->value)
-                    ->whereBetween('created_at', $today)
+                    ->whereBetween('department_assigned_at', $today)
                     ->count(),
             ),
             Stat::make(

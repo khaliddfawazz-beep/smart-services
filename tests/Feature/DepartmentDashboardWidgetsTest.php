@@ -59,7 +59,7 @@ test('dashboard widget data is isolated to the authenticated head department', f
     $stats = $statsMethod->invoke(new DepartmentRequestStats());
 
     expect(array_map(fn (Stat $stat): mixed => $stat->getValue(), $stats))
-        ->toBe([4, 1, 1, 1]);
+        ->toBe([4, 4, 1, 1]);
 
     $tableWidget = new LatestRequestsTable();
     $table = $tableWidget->table(Table::make($tableWidget));

@@ -10,6 +10,10 @@ return [
         'status' => 'الحالة',
         'current_department' => 'القسم الحالي',
         'created_at' => 'تاريخ الإنشاء',
+        'received' => 'تاريخ الاستلام',
+        'submitted' => 'تاريخ التقديم',
+        'last_updated' => 'آخر تحديث',
+        'redirected' => 'معاد توجيهه',
         'reason' => 'السبب',
         'note' => 'ملاحظة',
         'new_status' => 'الحالة الجديدة',
@@ -18,7 +22,6 @@ return [
     ],
     'status' => [
         'new' => 'جديد',
-        'routed' => 'موجه',
         'in_progress' => 'قيد التنفيذ',
         'resolved' => 'تم الحل',
         'closed' => 'مغلق',
@@ -36,6 +39,7 @@ return [
     ],
     'filters' => [
         'status' => 'الحالة',
+        'redirected_only' => 'المعاد توجيهها فقط',
         'priority' => 'الأولوية',
         'type' => 'النوع',
     ],
@@ -67,7 +71,6 @@ return [
         'visibility' => 'الظهور',
         'types' => [
             'created' => 'إنشاء',
-            'routed' => 'توجيه',
             'redirected' => 'إعادة توجيه',
             'status_changed' => 'تغيير الحالة',
             'note' => 'ملاحظة',

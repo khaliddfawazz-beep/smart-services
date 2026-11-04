@@ -71,7 +71,7 @@ test('a request can be created with a null type', function () {
     expect($request->type)->toBeNull();
 });
 
-test('redirect routes the request and records the previous category without changing type or priority', function () {
+test('redirect assigns the request to the new department and records the previous category without changing type or priority', function () {
     $department = Department::factory()->create();
     $targetDepartment = Department::factory()->create();
     $category = requestCategory($department, 'redirect-category');
@@ -94,7 +94,7 @@ test('redirect routes the request and records the previous category without chan
     );
     $event = RequestEvent::query()->where('request_id', $request->id)->sole();
 
-    expect($updated->status)->toBe(RequestStatus::ROUTED)
+    expect($updated->status)->toBe(RequestStatus::NEW)
         ->and($updated->category_id)->toBeNull()
         ->and($updated->type)->toBe(RequestType::INQUIRY)
         ->and($updated->priority)->toBe(RequestPriority::HIGH)
