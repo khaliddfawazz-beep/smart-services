@@ -31,7 +31,12 @@ class RequestResource extends Resource
     {
         $query = parent::getEloquentQuery();
 
-        return static::scopeForCurrentDepartment($query);
+        return static::scopeForCurrentDepartment($query)->with([
+            'student',
+            'category',
+            'aiResult.suggestedCategory',
+            'aiResult.suggestedDepartment',
+        ]);
     }
 
     public static function form(Schema $schema): Schema
