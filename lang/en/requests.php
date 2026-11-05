@@ -55,16 +55,30 @@ return [
         'suggested_department' => 'Suggested department',
         'summary' => 'Summary',
     ],
+    'classification' => [
+        'errors' => [
+            'status' => 'A request with status :status cannot be classified.',
+            'type_cannot_be_cleared' => 'A request type that has been set cannot be cleared.',
+            'invalid_category' => 'The selected category must be active and belong to the request department.',
+            'invalid_type' => 'The selected request type is invalid.',
+            'invalid_priority' => 'The selected request priority is invalid.',
+        ],
+    ],
     'filters' => [
         'status' => 'Status',
         'redirected_only' => 'Redirected only',
+        'unclassified_only' => 'Unclassified only',
         'priority' => 'Priority',
         'type' => 'Type',
     ],
     'actions' => [
+        'edit_classification' => 'Edit Classification',
         'change_status' => 'Change Status',
         'add_note' => 'Add Note',
         'redirect' => 'Redirect',
+    ],
+    'notifications' => [
+        'classification_updated' => 'Classification updated',
     ],
     'redirect' => [
         'confirm_loop' => 'Warning: this request was previously in this department and was redirected to you. Are you sure you want to send it back again?',
@@ -104,6 +118,10 @@ return [
         'unknown_description' => 'This event has no additional display details.',
         'unknown_department' => 'Unknown department',
         'unknown_status' => 'Unknown status',
+        'unknown_category' => 'Unknown category',
+        'unknown_classification' => 'Unknown value',
         'system_actor' => 'System',
+        'classification_change' => ':field changed from :old to :new',
+        'classification_separator' => '; ',
     ],
 ];

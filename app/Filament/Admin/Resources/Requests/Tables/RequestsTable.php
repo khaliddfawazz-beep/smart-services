@@ -5,18 +5,22 @@ namespace App\Filament\Admin\Resources\Requests\Tables;
 use App\Enums\RequestPriority;
 use App\Enums\RequestStatus;
 use App\Enums\RequestType;
+use App\Models\Category;
 use App\Models\Department;
 use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
 use App\Services\AddRequestNote;
 use App\Services\ChangeRequestStatus;
 use App\Services\RedirectRequest;
+use App\Services\UpdateClassification;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -31,71 +35,78 @@ class RequestsTable
     {
         return $table
             ->columns([
-    TextColumn::make('id')
-        ->sortable()
-        ->toggleable(),
+                TextColumn::make('id')
+                    ->sortable()
+                    ->toggleable(),
 
-    TextColumn::make('title')
-        ->label(__('requests.fields.title'))
-        ->searchable()
-        ->limit(40)
-        ->toggleable(),
+                TextColumn::make('title')
+                    ->label(__('requests.fields.title'))
+                    ->searchable()
+                    ->limit(40)
+                    ->toggleable(),
 
-    TextColumn::make('student.name')
-        ->label(__('requests.fields.student'))
-        ->sortable()
-        ->searchable()
-        ->toggleable(),
+                TextColumn::make('student.name')
+                    ->label(__('requests.fields.student'))
+                    ->sortable()
+                    ->searchable()
+                    ->toggleable(),
 
-    TextColumn::make('type')
-        ->label(__('requests.fields.type'))
-        ->sortable()
-        ->searchable()
-        ->badge()
-        ->toggleable(),
+                TextColumn::make('type')
+                    ->label(__('requests.fields.type'))
+                    ->sortable()
+                    ->searchable()
+                    ->badge()
+                    ->formatStateUsing(fn (?RequestType $state): string => $state?->getLabel() ?? __('requests.type.unclassified'))
+                    ->toggleable(),
 
-    TextColumn::make('priority')
-        ->label(__('requests.fields.priority'))
-        ->sortable()
-        ->searchable()
-        ->badge()
-        ->toggleable(),
+                TextColumn::make('category.name')
+                    ->label(__('requests.fields.category'))
+                    ->placeholder(__('requests.type.unclassified'))
+                    ->formatStateUsing(fn (?Category $relatedRecord): string => $relatedRecord?->localized_name ?? __('requests.type.unclassified'))
+                    ->toggleable(),
 
-    TextColumn::make('status')
-        ->label(__('requests.fields.status'))
-        ->sortable()
-        ->searchable()
-        ->badge()
-        ->toggleable(),
+                TextColumn::make('priority')
+                    ->label(__('requests.fields.priority'))
+                    ->sortable()
+                    ->searchable()
+                    ->badge()
+                    ->toggleable(),
 
-    TextColumn::make('redirected_indicator')
-        ->label(__('requests.fields.redirected'))
-        ->state(fn (ServiceRequest $record): ?string => $record->redirect_count > 0
-            ? __('requests.events.types.redirected')
-            : null)
-        ->badge()
-        ->color('warning')
-        ->toggleable(),
+                TextColumn::make('status')
+                    ->label(__('requests.fields.status'))
+                    ->sortable()
+                    ->searchable()
+                    ->badge()
+                    ->toggleable(),
 
-    TextColumn::make('department_assigned_at')
-        ->label(__('requests.fields.received'))
-        ->dateTime('Y-m-d H:i') // <--- تم إصلاح الوقت هنا (أزلنا relative ووضعنا صيغة واضحة)
-        ->tooltip(fn ($state): ?string => $state?->timezone(config('app.timezone'))->toDateTimeString())
-        ->sortable()
-        ->toggleable(),
+                TextColumn::make('redirected_indicator')
+                    ->label(__('requests.fields.redirected'))
+                    ->state(fn (ServiceRequest $record): ?string => $record->redirect_count > 0
+                        ? __('requests.events.types.redirected')
+                        : null)
+                    ->badge()
+                    ->color('warning')
+                    ->toggleable(),
 
-    TextColumn::make('created_at')
-        ->label(__('requests.fields.submitted'))
-        ->dateTime('Y-m-d H:i')
-        ->sortable()
-        ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('department_assigned_at')
+                    ->label(__('requests.fields.received'))
+                    ->dateTime('Y-m-d H:i') // <--- تم إصلاح الوقت هنا (أزلنا relative ووضعنا صيغة واضحة)
+                    ->tooltip(fn ($state): ?string => $state?->timezone(config('app.timezone'))->toDateTimeString())
+                    ->sortable()
+                    ->toggleable(),
 
-    TextColumn::make('updated_at')
-        ->label(__('requests.fields.last_updated'))
-        ->dateTime('Y-m-d H:i')
-        ->sortable()
-        ->toggleable(isToggledHiddenByDefault: true),
-])
+                TextColumn::make('created_at')
+                    ->label(__('requests.fields.submitted'))
+                    ->dateTime('Y-m-d H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('updated_at')
+                    ->label(__('requests.fields.last_updated'))
+                    ->dateTime('Y-m-d H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
             ->filters([
                 SelectFilter::make('status')
                     ->label(__('requests.filters.status'))
@@ -115,10 +126,104 @@ class RequestsTable
                     ->options(fn (): array => collect(RequestType::cases())
                         ->mapWithKeys(fn (RequestType $type): array => [$type->value => $type->getLabel()])
                         ->all()),
+                SelectFilter::make('category_id')
+                    ->label(__('requests.fields.category'))
+                    ->options(fn (): array => Category::query()
+                        ->active()
+                        ->where('department_id', Auth::user()?->department_id)
+                        ->orderBy('sort_order')
+                        ->get()
+                        ->mapWithKeys(fn (Category $category): array => [
+                            $category->getKey() => $category->localized_name,
+                        ])
+                        ->all()),
+                Filter::make('unclassified_only')
+                    ->label(__('requests.filters.unclassified_only'))
+                    ->query(fn (Builder $query): Builder => $query->where(function (Builder $query): void {
+                        $query->whereNull('type')->orWhereNull('category_id');
+                    })),
             ])
             ->defaultSort('department_assigned_at', 'desc')
             ->recordActions([
                 ViewAction::make(),
+
+                Action::make('editClassification')
+                    ->label(__('requests.actions.edit_classification'))
+                    ->icon('heroicon-o-tag')
+                    ->authorize('classify')
+                    ->visible(fn (ServiceRequest $record): bool => $record->status->allowsClassification())
+                    ->fillForm(fn (ServiceRequest $record): array => [
+                        'type' => $record->type?->value,
+                        'category_id' => $record->category_id,
+                        'priority' => $record->priority?->value,
+                    ])
+                    ->schema([
+                        Select::make('type')
+                            ->label(__('requests.fields.type'))
+                            ->options(fn (): array => collect(RequestType::cases())
+                                ->mapWithKeys(fn (RequestType $type): array => [$type->value => $type->getLabel()])
+                                ->all())
+                            ->nullable()
+                            ->required(fn (ServiceRequest $record): bool => $record->type !== null),
+                        Select::make('category_id')
+                            ->label(__('requests.fields.category'))
+                            ->options(fn (ServiceRequest $record): array => Category::query()
+                                ->active()
+                                ->where('department_id', $record->current_department_id)
+                                ->orderBy('sort_order')
+                                ->get()
+                                ->mapWithKeys(fn (Category $category): array => [
+                                    $category->getKey() => $category->localized_name,
+                                ])
+                                ->all())
+                            ->nullable(),
+                        Select::make('priority')
+                            ->label(__('requests.fields.priority'))
+                            ->options(fn (): array => collect(RequestPriority::cases())
+                                ->mapWithKeys(fn (RequestPriority $priority): array => [$priority->value => $priority->getLabel()])
+                                ->all())
+                            ->required(),
+                    ])
+                    ->action(function (ServiceRequest $record, array $data): void {
+                        $typeValue = $data['type'] ?? null;
+                        $type = $typeValue === null || $typeValue === ''
+                            ? null
+                            : RequestType::tryFrom((string) $typeValue);
+
+                        if ($typeValue !== null && $typeValue !== '' && $type === null) {
+                            throw new DomainException(__('requests.classification.errors.invalid_type'));
+                        }
+
+                        $priority = RequestPriority::tryFrom((string) ($data['priority'] ?? ''));
+
+                        if (! $priority) {
+                            throw new DomainException(__('requests.classification.errors.invalid_priority'));
+                        }
+
+                        $categoryValue = $data['category_id'] ?? null;
+                        $categoryId = null;
+
+                        if ($categoryValue !== null && $categoryValue !== '') {
+                            $categoryId = filter_var($categoryValue, FILTER_VALIDATE_INT);
+
+                            if ($categoryId === false) {
+                                throw new DomainException(__('requests.classification.errors.invalid_category'));
+                            }
+                        }
+
+                        app(UpdateClassification::class)->handle(
+                            $record,
+                            $type,
+                            $categoryId,
+                            $priority,
+                            Auth::user(),
+                        );
+
+                        Notification::make()
+                            ->title(__('requests.notifications.classification_updated'))
+                            ->success()
+                            ->send();
+                    }),
 
                 Action::make('changeStatus')
                     ->label(__('requests.actions.change_status'))

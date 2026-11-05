@@ -55,16 +55,30 @@ return [
         'suggested_department' => 'القسم المقترح',
         'summary' => 'الملخص',
     ],
+    'classification' => [
+        'errors' => [
+            'status' => 'لا يمكن تصنيف طلب حالته :status.',
+            'type_cannot_be_cleared' => 'لا يمكن إزالة نوع الطلب بعد تعيينه.',
+            'invalid_category' => 'يجب أن يكون التصنيف المختار نشطاً ويتبع قسم الطلب.',
+            'invalid_type' => 'نوع الطلب المختار غير صالح.',
+            'invalid_priority' => 'أولوية الطلب المختارة غير صالحة.',
+        ],
+    ],
     'filters' => [
         'status' => 'الحالة',
         'redirected_only' => 'المعاد توجيهها فقط',
+        'unclassified_only' => 'غير المصنفة فقط',
         'priority' => 'الأولوية',
         'type' => 'النوع',
     ],
     'actions' => [
+        'edit_classification' => 'تعديل التصنيف',
         'change_status' => 'تغيير الحالة',
         'add_note' => 'إضافة ملاحظة',
         'redirect' => 'إعادة التوجيه',
+    ],
+    'notifications' => [
+        'classification_updated' => 'تم تحديث التصنيف',
     ],
     'redirect' => [
         'confirm_loop' => 'تحذير: هذا الطلب كان في هذا القسم سابقاً وتم تحويله إليك. هل أنت متأكد من إعادته مرة أخرى؟',
@@ -104,6 +118,10 @@ return [
         'unknown_description' => 'لا توجد تفاصيل إضافية لهذا الحدث.',
         'unknown_department' => 'قسم غير معروف',
         'unknown_status' => 'حالة غير معروفة',
+        'unknown_category' => 'تصنيف غير معروف',
+        'unknown_classification' => 'قيمة غير معروفة',
         'system_actor' => 'النظام',
+        'classification_change' => 'تم تغيير :field من :old إلى :new',
+        'classification_separator' => '؛ ',
     ],
 ];

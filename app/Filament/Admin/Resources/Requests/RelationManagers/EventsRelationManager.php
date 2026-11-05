@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Requests\RelationManagers;
 
+use App\Models\Category;
 use App\Models\Department;
 use App\Models\RequestEvent;
 use App\Models\ServiceRequest;
@@ -84,7 +85,10 @@ class EventsRelationManager extends RelationManager
         /** @var ServiceRequest $request */
         $request = $this->getOwnerRecord();
 
-        return new RequestEventPresenter($this->departmentNames($request));
+        return new RequestEventPresenter(
+            $this->departmentNames($request),
+            $this->categoryNames($request),
+        );
     }
 
     /**
@@ -97,10 +101,10 @@ class EventsRelationManager extends RelationManager
         }
 
         $this->departmentNamesById = [];
-        $events = $request->requestEvents()->get(['from_value', 'to_value']);
+        $events = $request->requestEvents()->get(['from_value', 'to_value', 'metadata']);
 
         if ($events->isEmpty()) {
-            return [];
+            return $this->departmentNamesById;
         }
 
         $departmentIds = $events
@@ -124,7 +128,49 @@ class EventsRelationManager extends RelationManager
     }
 
     /**
+     * @return array<int, string>
+     */
+    private function categoryNames(ServiceRequest $request): array
+    {
+        if (isset($this->categoryNamesById)) {
+            return $this->categoryNamesById;
+        }
+
+        $this->categoryNamesById = [];
+        $categoryIds = $request->requestEvents()
+            ->where('event_type', 'classification_changed')
+            ->get(['metadata'])
+            ->flatMap(fn (RequestEvent $event): array => [
+                data_get($event->metadata, 'changes.category_id.old'),
+                data_get($event->metadata, 'changes.category_id.new'),
+            ])
+            ->filter(fn (mixed $id): bool => is_numeric($id))
+            ->map(fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($categoryIds->isEmpty()) {
+            return $this->categoryNamesById;
+        }
+
+        $this->categoryNamesById = Category::query()
+            ->whereKey($categoryIds)
+            ->get()
+            ->mapWithKeys(fn (Category $category): array => [
+                $category->getKey() => $category->localized_name,
+            ])
+            ->all();
+
+        return $this->categoryNamesById;
+    }
+
+    /**
      * @var array<int, string>|null
      */
     private ?array $departmentNamesById = null;
+
+    /**
+     * @var array<int, string>|null
+     */
+    private ?array $categoryNamesById = null;
 }

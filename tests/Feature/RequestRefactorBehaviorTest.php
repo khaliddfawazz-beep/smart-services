@@ -82,6 +82,7 @@ test('redirect assigns the request to the new department and records the previou
     $request = ServiceRequest::factory()->create([
         'current_department_id' => $department->id,
         'category_id' => $category->id,
+        'status' => RequestStatus::IN_PROGRESS,
         'type' => RequestType::INQUIRY,
         'priority' => RequestPriority::HIGH,
     ]);
