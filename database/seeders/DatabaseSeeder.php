@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call(DepartmentSeeder::class);
         $this->call(CategorySeeder::class);
 
-        if (! app()->isProduction()) {
+        if (! app()->isProduction() || filter_var(env('SEED_DEMO', false), FILTER_VALIDATE_BOOLEAN)) {
             $this->call(DevelopmentDataSeeder::class);
         }
     }
