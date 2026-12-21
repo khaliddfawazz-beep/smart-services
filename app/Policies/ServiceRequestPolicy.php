@@ -11,11 +11,20 @@ class ServiceRequestPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role->value === UserRole::DEPARTMENT_HEAD->value
-            && ! is_null($user->department_id);
+        return $user->role === UserRole::STUDENT
+            || ($user->role === UserRole::DEPARTMENT_HEAD && ! is_null($user->department_id));
     }
 
     public function view(User $user, ServiceRequest $serviceRequest): bool
+    {
+        if ($user->role === UserRole::STUDENT) {
+            return $serviceRequest->student_id === $user->id;
+        }
+
+        return $this->canAccessDepartment($user, $serviceRequest);
+    }
+
+    public function viewAttachment(User $user, ServiceRequest $serviceRequest): bool
     {
         return $this->canAccessDepartment($user, $serviceRequest);
     }
@@ -51,7 +60,7 @@ class ServiceRequestPolicy
 
     public function create(User $user): bool
     {
-        return false;
+        return $user->role === UserRole::STUDENT;
     }
 
     public function delete(User $user, ServiceRequest $serviceRequest): bool

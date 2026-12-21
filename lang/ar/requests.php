@@ -6,6 +6,7 @@ return [
         'title' => 'العنوان',
         'description' => 'الوصف',
         'location' => 'الموقع',
+        'attachment' => 'الصورة المرفقة',
         'student' => 'الطالب',
         'student_id' => 'الرقم الجامعي',
         'type' => 'النوع',
@@ -42,6 +43,9 @@ return [
         'unclassified' => 'غير مصنف',
     ],
     'neutral' => 'غير محدد',
+    'attachment' => [
+        'download' => 'تنزيل الصورة',
+    ],
     'view_sections' => [
         'request_details' => 'تفاصيل الطلب',
         'student' => 'الطالب',

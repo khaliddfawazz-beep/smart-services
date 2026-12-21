@@ -44,6 +44,7 @@ class ChangeRequestStatus
                 'from_value' => $previousStatus instanceof RequestStatus ? $previousStatus->value : (string) $previousStatus,
                 'to_value' => $newStatus->value,
                 'actor_id' => $actor->id,
+                'is_internal' => false,
             ]);
 
             return $serviceRequest->fresh();

@@ -8,6 +8,7 @@ use App\Models\ServiceRequest;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 
 class RequestInfolist
 {
@@ -30,6 +31,26 @@ class RequestInfolist
                         TextEntry::make('created_at')
                             ->label(__('requests.fields.submitted'))
                             ->dateTime(),
+                        TextEntry::make('attachment_path')
+                            ->label(__('requests.fields.attachment'))
+                            ->formatStateUsing(function (?string $state, ServiceRequest $record): ?HtmlString {
+                                if ($state === null) {
+                                    return null;
+                                }
+
+                                $previewUrl = route('admin.requests.attachment', ['id' => $record->id]);
+                                $downloadUrl = route('admin.requests.attachment', [
+                                    'id' => $record->id,
+                                    'download' => 1,
+                                ]);
+
+                                return new HtmlString(
+                                    '<div class="space-y-2"><img src="'.e($previewUrl).'" alt="'.e(__('requests.fields.attachment')).'" class="max-h-96 rounded-lg"><p><a href="'.e($downloadUrl).'">'.e(__('requests.attachment.download')).'</a></p></div>',
+                                );
+                            })
+                            ->html()
+                            ->visible(fn (ServiceRequest $record): bool => $record->attachment_path !== null)
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
                 Section::make(__('requests.view_sections.student'))
@@ -91,7 +112,6 @@ class RequestInfolist
                             ->visible(fn (ServiceRequest $record): bool => $record->aiResult !== null),
                     ])
                     ->columns(2),
-                // TODO(attachment)
             ]);
     }
 }

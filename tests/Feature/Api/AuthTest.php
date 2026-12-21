@@ -14,7 +14,7 @@ uses()->group('safety-net');
 function apiAuthTestRegistrationPayload(array $overrides = []): array
 {
     return array_replace([
-        'name' => 'Student Example',
+        'full_name' => 'Student Example',
         'email' => 'student@ypu.edu.sy',
         'student_id' => '20231234',
         'password' => 'CorrectPassword123!',
@@ -41,7 +41,7 @@ function assertApiUserContract(array $payload, bool $includesToken = false): voi
 
 test('register returns a mobile token and only the public student fields', function () {
     $response = $this->post('/api/register', apiAuthTestRegistrationPayload([
-        'name' => '  Student Example  ',
+        'full_name' => '  Student Example  ',
         'email' => '  STUDENT@YPU.EDU.SY  ',
         'student_id' => ' 20231234 ',
         'role' => UserRole::DEPARTMENT_HEAD->value,
@@ -59,6 +59,23 @@ test('register returns a mobile token and only the public student fields', funct
         ->and($user->role)->toBe(UserRole::STUDENT)
         ->and(Hash::check('CorrectPassword123!', $user->password))->toBeTrue()
         ->and($user->tokens()->firstOrFail()->name)->toBe('mobile');
+});
+
+test('register rejects the old name field and localizes the full name attribute', function () {
+    $payload = apiAuthTestRegistrationPayload();
+    unset($payload['full_name']);
+    $payload['name'] = 'Legacy Name';
+
+    $this->postJson('/api/register', $payload, ['Accept-Language' => 'en'])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonPath('errors.full_name.0', 'The Full name field is required.');
+
+    $this->postJson('/api/register', $payload, ['Accept-Language' => 'ar'])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonPath('message', 'البيانات المدخلة غير صالحة.')
+        ->assertJsonPath('errors.full_name.0', 'حقل الاسم الكامل مطلوب.');
 });
 
 test('a registered student can log in with the same password', function () {
@@ -151,8 +168,11 @@ test('login rejects an incorrect password with the generic error', function () {
     $this->post('/api/login', [
         'email' => 'student@ypu.edu.sy',
         'password' => 'WrongPassword123!',
-    ])->assertUnauthorized()
-        ->assertExactJson(['message' => 'بيانات الدخول غير صحيحة']);
+    ], ['Accept-Language' => 'ar'])->assertUnauthorized()
+        ->assertExactJson([
+            'code' => 'invalid_credentials',
+            'message' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+        ]);
 });
 
 test('department head login returns the generic error and creates no token', function () {
@@ -165,8 +185,11 @@ test('department head login returns the generic error and creates no token', fun
     $this->post('/api/login', [
         'email' => 'head@example.test',
         'password' => 'CorrectPassword123!',
-    ])->assertUnauthorized()
-        ->assertExactJson(['message' => 'بيانات الدخول غير صحيحة']);
+    ], ['Accept-Language' => 'ar'])->assertUnauthorized()
+        ->assertExactJson([
+            'code' => 'invalid_credentials',
+            'message' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+        ]);
 
     expect(PersonalAccessToken::query()->count())->toBe(0);
 });
@@ -182,9 +205,12 @@ test('current user returns only the public user fields with a valid token', func
 });
 
 test('current user rejects requests without a token as JSON', function () {
-    $this->get('/api/user')
+    $this->get('/api/user', ['Accept-Language' => 'ar'])
         ->assertUnauthorized()
-        ->assertJsonStructure(['message']);
+        ->assertExactJson([
+            'code' => 'unauthenticated',
+            'message' => 'يجب تسجيل الدخول.',
+        ]);
 });
 
 test('logout revokes only the real current login token', function () {
@@ -211,7 +237,7 @@ test('logout revokes only the real current login token', function () {
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->get('/api/user')
         ->assertUnauthorized()
-        ->assertJsonStructure(['message']);
+        ->assertJsonPath('code', 'unauthenticated');
 });
 
 test('tokens older than thirty days are rejected', function () {
@@ -248,7 +274,8 @@ test('the sixth login attempt in one minute is rate limited', function () {
 
     $this->post('/api/login', $payload)
         ->assertStatus(429)
-        ->assertJsonStructure(['message']);
+        ->assertJsonPath('code', 'too_many_requests')
+        ->assertHeader('Retry-After');
 });
 
 test('department heads are forbidden from student-only user and logout endpoints', function () {
@@ -260,10 +287,209 @@ test('department heads are forbidden from student-only user and logout endpoints
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->get('/api/user')
         ->assertForbidden()
-        ->assertJsonStructure(['message']);
+        ->assertJsonPath('code', 'forbidden');
 
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->post('/api/logout')
         ->assertForbidden()
-        ->assertJsonStructure(['message']);
+        ->assertJsonPath('code', 'forbidden');
+});
+
+test('a student can update only their trimmed full name', function () {
+    $student = User::factory()->create([
+        'name' => 'Before',
+        'email' => 'student@ypu.edu.sy',
+        'student_id' => '20231234',
+        'role' => UserRole::STUDENT,
+    ]);
+    $token = $student->createToken('mobile')->plainTextToken;
+
+    $this->withToken($token)->patchJson('/api/user', [
+        'full_name' => '  Updated Student  ',
+        'email' => 'forged@example.test',
+        'student_id' => 'forged-id',
+        'role' => UserRole::DEPARTMENT_HEAD->value,
+    ])->assertOk()
+        ->assertExactJson([
+            'user' => [
+                'id' => $student->id,
+                'full_name' => 'Updated Student',
+                'email' => 'student@ypu.edu.sy',
+                'student_id' => '20231234',
+            ],
+        ]);
+
+    expect($student->fresh()->name)->toBe('Updated Student')
+        ->and($student->fresh()->role)->toBe(UserRole::STUDENT);
+});
+
+test('profile update rejects empty and overlong full names', function () {
+    $student = User::factory()->create(['role' => UserRole::STUDENT]);
+    $token = $student->createToken('mobile')->plainTextToken;
+
+    $this->withToken($token)->patchJson('/api/user', ['full_name' => ''])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonStructure(['errors' => ['full_name']]);
+
+    $this->withToken($token)->patchJson('/api/user', ['full_name' => str_repeat('a', 256)])
+        ->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['full_name']]);
+});
+
+test('profile update requires a student token', function () {
+    $this->patchJson('/api/user', ['full_name' => 'Updated'])
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'unauthenticated');
+
+    $head = User::factory()->create(['role' => UserRole::DEPARTMENT_HEAD]);
+    $this->withToken($head->createToken('mobile')->plainTextToken)
+        ->patchJson('/api/user', ['full_name' => 'Updated'])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'forbidden');
+});
+
+test('changing a password revokes every student token and allows the new password to log in', function () {
+    $student = User::factory()->create([
+        'email' => 'student@ypu.edu.sy',
+        'password' => 'CorrectPassword123!',
+        'role' => UserRole::STUDENT,
+    ]);
+    $currentToken = $student->createToken('current')->plainTextToken;
+    $student->createToken('other-device')->plainTextToken;
+
+    $this->withToken($currentToken)->putJson('/api/user/password', [
+        'current_password' => 'CorrectPassword123!',
+        'password' => 'NewPassword456!',
+        'password_confirmation' => 'NewPassword456!',
+    ])->assertNoContent();
+
+    expect($student->tokens()->count())->toBe(0);
+
+    $this->app['auth']->forgetGuards();
+    $this->withToken($currentToken)->getJson('/api/user')
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'unauthenticated');
+
+    $this->postJson('/api/login', [
+        'email' => 'student@ypu.edu.sy',
+        'password' => 'NewPassword456!',
+    ])->assertOk();
+});
+
+test('password change localizes an incorrect current password error', function () {
+    $student = User::factory()->create(['role' => UserRole::STUDENT]);
+    $token = $student->createToken('mobile')->plainTextToken;
+    $payload = [
+        'current_password' => 'WrongPassword123!',
+        'password' => 'NewPassword456!',
+        'password_confirmation' => 'NewPassword456!',
+    ];
+
+    $this->withToken($token)->putJson('/api/user/password', $payload, ['Accept-Language' => 'en'])
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'validation_failed')
+        ->assertJsonPath('errors.current_password.0', 'The current password is incorrect.');
+
+    $this->withToken($token)->putJson('/api/user/password', $payload, ['Accept-Language' => 'ar'])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'البيانات المدخلة غير صالحة.')
+        ->assertJsonPath('errors.current_password.0', 'كلمة المرور الحالية غير صحيحة.');
+});
+
+test('password change rejects weak, unconfirmed, and unchanged passwords', function () {
+    $student = User::factory()->create([
+        'password' => 'CorrectPassword123!',
+        'role' => UserRole::STUDENT,
+    ]);
+    $token = $student->createToken('mobile')->plainTextToken;
+
+    $this->withToken($token)->putJson('/api/user/password', [
+        'current_password' => 'CorrectPassword123!',
+        'password' => 'weak',
+        'password_confirmation' => 'weak',
+    ])->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['password']]);
+
+    $this->withToken($token)->putJson('/api/user/password', [
+        'current_password' => 'CorrectPassword123!',
+        'password' => 'NewPassword456!',
+        'password_confirmation' => 'DifferentPassword789!',
+    ])->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['password']]);
+
+    $this->withToken($token)->putJson('/api/user/password', [
+        'current_password' => 'CorrectPassword123!',
+        'password' => 'CorrectPassword123!',
+        'password_confirmation' => 'CorrectPassword123!',
+    ])->assertUnprocessable()
+        ->assertJsonStructure(['errors' => ['password']]);
+});
+
+test('password change requires a student token', function () {
+    $payload = [
+        'current_password' => 'CorrectPassword123!',
+        'password' => 'NewPassword456!',
+        'password_confirmation' => 'NewPassword456!',
+    ];
+
+    $this->putJson('/api/user/password', $payload)
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'unauthenticated');
+
+    $head = User::factory()->create(['role' => UserRole::DEPARTMENT_HEAD]);
+    $this->withToken($head->createToken('mobile')->plainTextToken)
+        ->putJson('/api/user/password', $payload)
+        ->assertForbidden()
+        ->assertJsonPath('code', 'forbidden');
+});
+
+test('profile and password endpoints return the shared rate limit error contract', function () {
+    $student = User::factory()->create(['role' => UserRole::STUDENT]);
+    $token = $student->createToken('mobile')->plainTextToken;
+
+    foreach (range(1, 10) as $attempt) {
+        $this->withToken($token)->patchJson('/api/user', ['full_name' => 'Updated'])
+            ->assertOk();
+    }
+
+    $this->withToken($token)->patchJson('/api/user', ['full_name' => 'Updated'])
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'too_many_requests')
+        ->assertJsonPath('message', 'Too many requests. Please try again later.')
+        ->assertHeader('Retry-After');
+
+    $this->travel(61)->seconds();
+
+    foreach (range(1, 5) as $attempt) {
+        $this->withToken($token)->putJson('/api/user/password', [
+            'current_password' => 'WrongPassword123!',
+            'password' => 'NewPassword456!',
+            'password_confirmation' => 'NewPassword456!',
+        ])->assertUnprocessable();
+    }
+
+    $this->withToken($token)->putJson('/api/user/password', [
+        'current_password' => 'WrongPassword123!',
+        'password' => 'NewPassword456!',
+        'password_confirmation' => 'NewPassword456!',
+    ])->assertStatus(429)
+        ->assertJsonPath('code', 'too_many_requests')
+        ->assertHeader('Retry-After');
+});
+
+test('the mobile API contract retains authentication and documents image attachments', function () {
+    $contract = file_get_contents(base_path('docs/api-contract.md'));
+
+    expect($contract)->toContain(
+        'Authentication endpoints',
+        '### POST /register',
+        '### POST /login',
+        '### GET /user',
+        '### POST /logout',
+        '## Rate limits',
+        '### POST /uploads',
+        'attachment_id',
+        '### GET /requests/{id}/attachment',
+    );
 });

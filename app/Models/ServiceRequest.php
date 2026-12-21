@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Validation\ValidationException;
 
 class ServiceRequest extends Model
@@ -41,6 +42,7 @@ class ServiceRequest extends Model
             'ai_suggested_department_id' => 'integer',
             'ai_result_id' => 'integer',
             'category_id' => 'integer',
+            'idempotency_payload_hash' => 'string',
             'resolved_at' => 'datetime',
             'closed_at' => 'datetime',
             'department_assigned_at' => 'datetime',
@@ -111,6 +113,11 @@ class ServiceRequest extends Model
     public function events(): HasMany
     {
         return $this->hasMany(RequestEvent::class, 'request_id');
+    }
+
+    public function pendingUpload(): HasOne
+    {
+        return $this->hasOne(PendingUpload::class, 'path', 'attachment_path');
     }
 
     public function requestEvents(): HasMany
