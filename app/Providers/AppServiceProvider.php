@@ -11,6 +11,7 @@ use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -30,13 +31,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         KnowledgeArticle::observe(KnowledgeArticleObserver::class);
 
         RateLimiter::for('api-register', fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('api-login', function (Request $request): Limit {
             $email = $request->input('email');
             $normalizedEmail = is_string($email) ? Str::lower(trim($email)) : '';
-
             return Limit::perMinute(5)->by($normalizedEmail.'|'.$request->ip());
         });
         RateLimiter::for(
