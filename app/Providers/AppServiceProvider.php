@@ -25,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // CI demo: triggering the workflow automatically
         if (app()->environment('production')) {
             URL::forceScheme('https');
         }
@@ -48,3 +49,4 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 }
+
