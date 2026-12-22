@@ -20,6 +20,7 @@
 /public/js/filament
 /public/storage
 /storage/*.key
+/storage/app/dify-capture/
 /storage/pail
 /vendor
 Homestead.json

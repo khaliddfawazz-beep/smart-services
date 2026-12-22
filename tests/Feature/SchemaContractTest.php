@@ -312,6 +312,20 @@ test('AI results have a student_id column', function () {
     expect(contractColumn('ai_results', 'student_id'))->not->toBeNull();
 });
 
+test('AI results record analysis mode and safety decisions', function () {
+    expect(contractColumn('ai_results', 'safety_risk'))->toMatchArray([
+        'nullable' => false,
+        'default' => '0',
+    ])
+        ->and(contractColumn('ai_results', 'needs_manual_department'))->toMatchArray([
+            'nullable' => false,
+            'default' => '0',
+        ])
+        ->and(contractColumn('ai_results', 'mode'))->toMatchArray([
+            'nullable' => true,
+        ]);
+});
+
 test('AI result student foreign key restricts student deletion', function () {
     expect(contractForeignKey('ai_results', 'student_id'))->toMatchArray(['on_delete' => 'restrict']);
 });
@@ -374,4 +388,47 @@ test('knowledge article category foreign key preserves the category reference on
 
     expect($foreignKey)->not->toBeNull()
         ->and($foreignKey['on_delete'])->toBeIn(['restrict', 'no action']);
+});
+
+test('pending uploads have the documented columns and nullable claim timestamp', function () {
+    expect(contractColumn('pending_uploads', 'id'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'student_id'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'path'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'mime'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'size'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'expires_at'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'claimed_at'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('pending_uploads', 'created_at'))->not->toBeNull()
+        ->and(contractColumn('pending_uploads', 'updated_at'))->not->toBeNull();
+});
+
+test('knowledge sync documents have the required fields, unique department, and restricted foreign key', function () {
+    expect(contractColumn('knowledge_sync_documents', 'id'))->not->toBeNull()
+        ->and(contractColumn('knowledge_sync_documents', 'department_id'))->not->toBeNull()
+        ->and(contractColumn('knowledge_sync_documents', 'dify_document_id'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('knowledge_sync_documents', 'last_hash'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('knowledge_sync_documents', 'last_batch_id'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('knowledge_sync_documents', 'status'))->not->toBeNull()
+        ->and(contractColumn('knowledge_sync_documents', 'last_error'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('knowledge_sync_documents', 'last_synced_at'))->toMatchArray(['nullable' => true])
+        ->and(contractColumn('knowledge_sync_documents', 'created_at'))->not->toBeNull()
+        ->and(contractColumn('knowledge_sync_documents', 'updated_at'))->not->toBeNull()
+        ->and(contractIndexExists('knowledge_sync_documents', ['department_id'], true))->toBeTrue()
+        ->and(contractForeignKey('knowledge_sync_documents', 'department_id'))
+        ->toMatchArray(['foreign_table' => 'departments', 'on_delete' => 'restrict']);
+});
+
+test('pending upload IDs are UUID primary keys', function () {
+    $id = contractColumn('pending_uploads', 'id');
+
+    expect($id['type'])->toMatch('/^(char|varchar)\(36\)$/')
+        ->and(contractIndexExists('pending_uploads', ['id'], true))->toBeTrue();
+});
+
+test('pending upload student foreign key restricts student deletion', function () {
+    expect(contractForeignKey('pending_uploads', 'student_id'))->toMatchArray(['on_delete' => 'restrict']);
+});
+
+test('pending upload paths have a unique index', function () {
+    expect(contractIndexExists('pending_uploads', ['path'], true))->toBeTrue();
 });

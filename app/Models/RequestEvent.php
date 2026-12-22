@@ -58,4 +58,14 @@ class RequestEvent extends Model
     {
         return $this->belongsTo(User::class, 'actor_id');
     }
+
+    public function fromDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'from_value');
+    }
+
+    public function toDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'to_value');
+    }
 }

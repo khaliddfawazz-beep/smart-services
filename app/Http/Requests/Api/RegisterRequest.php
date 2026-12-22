@@ -3,9 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rules\Password;
 
 /**
@@ -26,7 +24,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'full_name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
                 'email',
@@ -43,7 +41,7 @@ class RegisterRequest extends FormRequest
     {
         $normalized = [];
 
-        foreach (['name', 'email', 'student_id'] as $field) {
+        foreach (['full_name', 'email', 'student_id'] as $field) {
             $value = $this->input($field);
 
             if (is_string($value)) {
@@ -52,13 +50,5 @@ class RegisterRequest extends FormRequest
         }
 
         $this->merge($normalized);
-    }
-
-    protected function failedValidation(Validator $validator): never
-    {
-        throw new HttpResponseException(response()->json([
-            'message' => 'The given data was invalid.',
-            'errors' => $validator->errors(),
-        ], 422));
     }
 }

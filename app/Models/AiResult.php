@@ -36,6 +36,9 @@ class AiResult extends Model
         'rag_status',
         'rag_answer',
         'rag_sources',
+        'safety_risk',
+        'needs_manual_department',
+        'mode',
         'outcome',
     ];
 
@@ -44,6 +47,8 @@ class AiResult extends Model
         'parsed_data' => 'array',
         'rag_sources' => 'array',
         'confidence' => 'decimal:4',
+        'safety_risk' => 'boolean',
+        'needs_manual_department' => 'boolean',
     ];
 
     public function student(): BelongsTo

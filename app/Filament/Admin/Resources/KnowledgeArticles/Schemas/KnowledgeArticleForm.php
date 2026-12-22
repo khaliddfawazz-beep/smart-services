@@ -3,6 +3,10 @@
 namespace App\Filament\Admin\Resources\KnowledgeArticles\Schemas;
 
 use App\Models\Category;
+use App\Models\KnowledgeArticle;
+use App\Services\KnowledgeArticleBlockFormatter;
+use App\Services\KnowledgeArticleLengthGuard;
+use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -12,7 +16,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
-// Filament v4 docs: https://filamentphp.com/docs/4.x/forms/select
+// Filament v4 docs: https://filamentphp.com/docs/4.x/forms/validation
+// Filament v4 docs: https://filamentphp.com/docs/4.x/forms/textarea
 class KnowledgeArticleForm
 {
     public static function configure(Schema $schema): Schema
@@ -22,7 +27,12 @@ class KnowledgeArticleForm
                 TextInput::make('title')
                     ->label(__('knowledge_articles.fields.title'))
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(fn (): int => (int) config('knowledge.max_title_chars', 150))
+                    ->validationMessages([
+                        'max' => __('knowledge_articles.validation.title_too_long', [
+                            'max' => (int) config('knowledge.max_title_chars', 150),
+                        ]),
+                    ]),
                 Select::make('category_id')
                     ->label(__('knowledge_articles.fields.category'))
                     ->options(fn (): array => Category::query()
@@ -39,12 +49,39 @@ class KnowledgeArticleForm
                 Textarea::make('content')
                     ->label(__('knowledge_articles.fields.content'))
                     ->required()
-                    ->maxLength(20000)
+                    ->rules([
+                        fn (Get $get, ?KnowledgeArticle $record): Closure => function (
+                            string $attribute,
+                            mixed $value,
+                            Closure $fail,
+                        ) use ($get, $record): void {
+                            $errors = app(KnowledgeArticleLengthGuard::class)->errors(
+                                $record?->getKey() ?? PHP_INT_MAX,
+                                (string) $get('title'),
+                                (string) $value,
+                            );
+
+                            if (isset($errors['content'])) {
+                                $fail($errors['content'][0]);
+                            }
+                        },
+                    ])
                     ->live(debounce: 500)
-                    ->hint(fn (Get $get): string => __('knowledge_articles.fields.content_counter', [
-                        'count' => mb_strlen((string) $get('content')),
-                        'max' => 20000,
-                    ]))
+                    ->hint(fn (Get $get, ?KnowledgeArticle $record): string => __(
+                        'knowledge_articles.fields.content_counter',
+                        [
+                            'count' => app(KnowledgeArticleBlockFormatter::class)->characterCount(
+                                $record?->getKey() ?? PHP_INT_MAX,
+                                (string) $get('title'),
+                                (string) $get('content'),
+                            ),
+                            'max' => (int) config('knowledge.max_article_chars', 2500),
+                        ],
+                    ))
+                    ->columnSpanFull(),
+                Textarea::make('source_note')
+                    ->label(__('knowledge_articles.fields.source_note'))
+                    ->nullable()
                     ->columnSpanFull(),
                 Toggle::make('is_published')
                     ->label(__('knowledge_articles.fields.is_published'))

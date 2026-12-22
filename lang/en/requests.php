@@ -6,6 +6,7 @@ return [
         'title' => 'Title',
         'description' => 'Description',
         'location' => 'Location',
+        'attachment' => 'Image attachment',
         'student' => 'Student',
         'student_id' => 'Student ID',
         'type' => 'Type',
@@ -42,6 +43,9 @@ return [
         'unclassified' => 'Unclassified',
     ],
     'neutral' => 'Not specified',
+    'attachment' => [
+        'download' => 'Download image',
+    ],
     'view_sections' => [
         'request_details' => 'Request details',
         'student' => 'Student',

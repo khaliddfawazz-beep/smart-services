@@ -8,7 +8,8 @@ return [
         'title' => 'العنوان',
         'category' => 'التصنيف',
         'content' => 'المحتوى',
-        'content_counter' => ':count من :max حرف',
+        'source_note' => 'المصدر (للتوثيق فقط)',
+        'content_counter' => ':count من :max حرف للمقالة',
         'is_published' => 'منشور',
         'ai_sync_status' => 'حالة مزامنة الذكاء الاصطناعي',
         'sync_status' => 'حالة المزامنة',
@@ -20,5 +21,9 @@ return [
     'unpublished' => 'غير منشور',
     'sync_status' => [
         'not_synced' => 'غير متزامن',
+    ],
+    'validation' => [
+        'title_too_long' => 'يجب ألا يتجاوز العنوان :max حرفاً.',
+        'article_too_long' => 'يجب ألا يتجاوز طول المقالة كاملة :max حرفاً.',
     ],
 ];

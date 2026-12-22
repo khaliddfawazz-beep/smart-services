@@ -122,7 +122,7 @@ class DevelopmentDataSeeder extends Seeder
             ]);
             $serviceRequest->save();
 
-            RequestEvent::firstOrCreate(
+            RequestEvent::updateOrCreate(
                 [
                     'request_id' => $serviceRequest->id,
                     'event_type' => 'created',
@@ -131,12 +131,12 @@ class DevelopmentDataSeeder extends Seeder
                     'actor_id' => $student->id,
                     'to_value' => $serviceRequest->status->value,
                     'reason' => null,
-                    'is_internal' => true,
+                    'is_internal' => false,
                 ],
             );
 
             if ($isRedirected) {
-                RequestEvent::firstOrCreate(
+                RequestEvent::updateOrCreate(
                     [
                         'request_id' => $serviceRequest->id,
                         'event_type' => 'redirected',
@@ -147,7 +147,7 @@ class DevelopmentDataSeeder extends Seeder
                         'to_value' => (string) $department->id,
                         'reason' => 'Development seed redirect',
                         'metadata' => ['previous_category_id' => null],
-                        'is_internal' => true,
+                        'is_internal' => false,
                         'created_at' => $serviceRequest->department_assigned_at,
                     ],
                 );

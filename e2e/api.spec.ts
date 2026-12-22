@@ -9,7 +9,7 @@ test('register, login, and fetch the current user', async ({ request }) => {
 
   const reg = await request.post('/api/register', {
     data: {
-      name: 'CI User',
+      full_name: 'CI User',
       email,
       student_id: String(stamp).slice(-10),
       password,
